@@ -1,0 +1,15 @@
+# Prompt history
+
+## Request: Prepare an application plan
+
+- Entered by: Charles (from git config user.name).
+- Asked: Read spec.md and AGENTS.md, ask for clarification before writing, and create a detailed staged plan in plan.md with testing instructions. Do not build the application.
+- Changed: Read the repository instructions and inspected spec.md. Asked for the specification because the file was empty. This history entry records the request; no application or plan content was written.
+- Worked: Pending clarification. The requirements and validation cases are unavailable because spec.md is empty.
+
+## Update: Plan file created
+
+- Entered by: Charles (from git config user.name).
+- Asked: Reported that plan.md had been created.
+- Changed: Pulled the repository, reread AGENTS.md and spec.md, and checked plan.md. Created prompts.md to record both messages as required by AGENTS.md.
+- Worked: Confirmed that plan.md exists, but both plan.md and spec.md are empty. Planning remains pending the application requirements. Validation cases cannot be run because spec.md contains none.
