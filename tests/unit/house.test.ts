@@ -3,9 +3,10 @@ import references from '../../game-data/reference-designs.json';
 import { partWeightLbf } from '../../src/catalog';
 import type { MemberPartId } from '../../src/catalog';
 import { changeMemberMaterial, emptyHouse, finishIssue, finishOutline, houseCost, incompatibleContact,
-  memberIssue, putMember, removeObject, validateHouse } from '../../src/house';
+  memberGeometry, memberIssue, outline, putMember, removeObject, reshapeMember, validateHouse } from '../../src/house';
 import type { House, Member, Point } from '../../src/house';
 import { figureAt, finishAt, memberAt } from '../../src/placement';
+import { resizeMember, resizeWithSnap } from '../../src/resize';
 
 function fixture(name: keyof typeof references.designs) {
   return structuredClone(references.designs[name]) as unknown as House;
@@ -108,5 +109,47 @@ describe('construction editor', () => {
     expect(house.figure?.feetIn).toEqual([72, 18]);
     expect(house.joints).toHaveLength(original.joints.length);
     expect(validateHouse(house)).toBeUndefined();
+  });
+
+  it('stretches a floor to a custom slab and connects walls at interior positions', () => {
+    let house = putMember(emptyHouse(), 'slab', { part: 'concrete-foundation', originIn: [0, 0] });
+    const slab = resizeMember(resizeMember(house.members.slab, 'right', 48), 'top', 12);
+    house = reshapeMember(house, 'slab', slab).house!;
+    expect(memberGeometry(slab)).toMatchObject({ widthIn: 204, heightIn: 24 });
+    expect(partWeightLbf(slab.part, memberGeometry(slab))).toBe(40800);
+    expect(houseCost(house)).toBe(2353.85);
+    house = putMember(house, 'floor', memberAt(house, 'floor', 'lumber-floor', 0, [72, 24]));
+    const floor = resizeWithSnap(house, 'floor', house.members.floor, 'right', 46, false);
+    house = reshapeMember(house, 'floor', floor).house!;
+    expect(memberGeometry(floor).widthIn).toBe(204);
+    const left = memberAt(house, 'left', 'lumber-wall', 0, [25, 33]);
+    const right = memberAt(house, 'right', 'lumber-wall', 0, [180, 30]);
+    house = putMember(house, 'left', resizeMember(left, 'top', 24));
+    house = putMember(house, 'right', resizeMember(right, 'top', 24));
+    expect(house.joints).toContainEqual({ support: ['floor', 'top-surface'], seat: ['left', 'base'], preset: 'lumber-wall-base', surfaceXIn: 25 });
+    expect(house.joints).toContainEqual({ support: ['floor', 'top-surface'], seat: ['right', 'base'], preset: 'lumber-wall-base', surfaceXIn: 180 });
+    house = putMember(house, 'roof', memberAt(house, 'roof', 'lumber-gable-roof', 0, [97, 152]));
+    const roof = resizeMember(resizeMember(house.members.roof, 'right', 11), 'top', 24);
+    house = reshapeMember(house, 'roof', roof).house!;
+    expect(outline(roof)).toEqual([[25, 152], [180, 152], [102.5, 224]]);
+    house.figure = figureAt(house, [72, 72]);
+    expect(house.figure?.feetIn).toEqual([72, 32]);
+    expect(validateHouse(house)).toBeUndefined();
+  });
+
+  it('keeps the opposite edge fixed and updates supported parts and roof finish costs', () => {
+    const original = fixture('decorated');
+    const slab = resizeMember(original.members.foundation, 'top', 8);
+    const house = reshapeMember(original, 'foundation', slab).house!;
+    expect(house.members.floor.originIn).toEqual([0, 20]);
+    expect(house.figure?.feetIn).toEqual([72, 28]);
+    expect(validateHouse(house)).toBeUndefined();
+    const originalRoof = house.members.roof;
+    const roof = resizeMember(originalRoof, 'left', -24);
+    expect(outline(roof)[1]).toEqual(outline(originalRoof)[1]);
+    const taller = reshapeMember(house, 'roof', resizeMember(originalRoof, 'top', 24)).house!;
+    expect(houseCost(taller)).toBeGreaterThan(houseCost(house));
+    expect(taller.joints).toHaveLength(house.joints.length);
+    expect(validateHouse(taller)).toBeUndefined();
   });
 });

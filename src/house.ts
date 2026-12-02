@@ -1,15 +1,16 @@
 import rules from '../game-data/rules.json';
-import { connectionPreset, parts } from './catalog';
+import { connectionPreset, partPriceUsd, parts } from './catalog';
 import type { FinishPartId, MemberPartId } from './catalog';
 import { INCHES_PER_FOOT } from './viewport';
 
 export type Point = readonly [x: number, y: number];
 export type Rotation = 0 | 90;
-export type Member = { part: MemberPartId; originIn: Point; rotationDeg?: Rotation };
+export type Member = { part: MemberPartId; originIn: Point; rotationDeg?: Rotation;
+  dimensions?: { widthIn?: number; heightIn?: number; riseIn?: number } };
 export type Finish = { part: FinishPartId; host: string; wallFaceOriginIn?: Point };
 export type Figure = { floor: string; feetIn: Point };
 type Socket = readonly [member: string, socket: string];
-export type Joint = { support: Socket | readonly ['ground']; seat: Socket; preset?: string };
+export type Joint = { support: Socket | readonly ['ground']; seat: Socket; preset?: string; surfaceXIn?: number };
 export type House = {
   members: Record<string, Member>;
   finishes: Record<string, Finish>;
@@ -42,8 +43,17 @@ function rectangle(x: number, y: number, width: number, height: number): Point[]
   return [[x, y], [x + width, y], [x + width, y + height], [x, y + height]];
 }
 
-export function outline(member: Member): Point[] {
+export function memberGeometry(member: Member) {
   const geometry = parts[member.part].geometry;
+  const size = member.dimensions;
+  const widthIn = size?.widthIn ?? geometry.widthIn;
+  return 'riseIn' in geometry
+    ? { ...geometry, widthIn, riseIn: size?.riseIn ?? geometry.riseIn }
+    : { ...geometry, widthIn, heightIn: size?.heightIn ?? geometry.heightIn };
+}
+
+export function outline(member: Member): Point[] {
+  const geometry = memberGeometry(member);
   const points: Point[] = 'riseIn' in geometry
     ? [[0, 0], [geometry.widthIn, 0], [geometry.widthIn / 2, geometry.riseIn]]
     : rectangle(geometry.xMinIn, 0, geometry.widthIn, geometry.heightIn);
@@ -83,6 +93,10 @@ export function memberIssue(house: House, id: string, member: Member): Issue | u
   if (pointList.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) {
     return { objectId: id, message: 'The part must have finite coordinates.' };
   }
+  const shape = memberGeometry(member);
+  if (shape.widthIn <= 0 || ('riseIn' in shape ? shape.riseIn : shape.heightIn) <= 0) {
+    return { objectId: id, message: 'Use positive dimensions for the part.' };
+  }
   if (pointList.some(([, y]) => y < groundIn - epsilon)) {
     return { objectId: id, message: 'Keep the entire part above the ground line.' };
   }
@@ -102,7 +116,7 @@ export function finishIssue(house: House, id: string, finish: Finish): Issue | u
   }
   const onHost = Object.entries(house.finishes).filter(([otherId, other]) => otherId !== id && other.host === finish.host);
   if ('heightIn' in part.geometry) {
-    const shape = parts[host.part].geometry;
+    const shape = memberGeometry(host);
     if (!finish.wallFaceOriginIn || !('heightIn' in shape)) return { objectId: id, message: 'Choose a position on the wall face.' };
     const [u, y] = finish.wallFaceOriginIn;
     if (!Number.isFinite(u) || !Number.isFinite(y) || u < 0 || y < 0
@@ -120,8 +134,22 @@ export function finishIssue(house: House, id: string, finish: Finish): Issue | u
 }
 
 export function sockets(member: Member, kind: 'seats' | 'supports') {
-  const entries = Object.entries(parts[member.part][kind]);
-  return entries.map(([name, coordinates]) => ({ name, point: localToWorld(member, coordinates as unknown as Point) }));
+  const template = parts[member.part];
+  const shape = memberGeometry(member);
+  const widthChange = shape.widthIn - template.geometry.widthIn;
+  return Object.entries(template[kind]).map(([name, [x, y]]) => {
+    const localX = name === 'ground-center' ? x + widthChange / 2 : name.startsWith('right-') ? x + widthChange : x;
+    const localY = kind === 'supports' && 'heightIn' in shape ? shape.heightIn : y;
+    return { name, point: localToWorld(member, [localX, localY]) };
+  });
+}
+
+export function floorSurface(member: Member) {
+  if (member.rotationDeg || parts[member.part].category !== 'floor') return undefined;
+  const shape = memberGeometry(member);
+  if (!('xMinIn' in shape)) return undefined;
+  const [x, y] = member.originIn;
+  return { left: x + shape.xMinIn, right: x + shape.xMinIn + shape.widthIn, y: y + shape.heightIn };
 }
 
 function samePoint(a: Point, b: Point) {
@@ -140,12 +168,13 @@ function reconnect(house: House, affected: Set<string>): Joint[] {
   const members = Object.entries(house.members);
   const next = house.joints.filter(({ seat, support }) => !affected.has(seat[0]) && !affected.has(support[0]));
   const seatTaken = (id: string, name: string) => next.some(({ seat }) => sameSocket(seat, [id, name]));
-  const supportTaken = (id: string, name: string) => next.some(({ support }) => sameSocket(support, [id, name]));
-  function add(support: Joint['support'], seat: Socket, member: Member) {
+  const supportTaken = (id: string, name: string, surfaceXIn?: number) => next.some((joint) => sameSocket(joint.support, [id, name])
+    && joint.surfaceXIn === surfaceXIn);
+  function add(support: Joint['support'], seat: Socket, member: Member, surfaceXIn?: number) {
     const from = support[0] === 'ground' ? 'ground' : parts[house.members[support[0]].part].category;
-    const previous = house.joints.find((joint) => sameSocket(joint.support, support) && sameSocket(joint.seat, seat));
+    const previous = house.joints.find((joint) => joint.support[0] === support[0] && sameSocket(joint.seat, seat));
     const preset = connectionPreset(from, member.part, previous?.preset);
-    if (preset) next.push({ support, seat, preset });
+    if (preset) next.push({ support, seat, preset, ...(surfaceXIn === undefined ? {} : { surfaceXIn }) });
   }
   for (const [id, member] of members) {
     if (member.rotationDeg) continue;
@@ -157,10 +186,18 @@ function reconnect(house: House, affected: Set<string>): Joint[] {
       for (const [otherId, other] of members) {
         if (id === otherId || other.rotationDeg || (!affected.has(id) && !affected.has(otherId))) continue;
         if (!connectionPreset(parts[other.part].category, member.part)) continue;
-        const support = sockets(other, 'supports').find((socket) => samePoint(socket.point, seat.point)
-          && !supportTaken(otherId, socket.name));
-        if (!support || seatTaken(id, seat.name)) continue;
-        add([otherId, support.name], [id, seat.name], member);
+        if (seatTaken(id, seat.name)) continue;
+        const support = sockets(other, 'supports').find((socket) => samePoint(socket.point, seat.point));
+        if (support) {
+          if (!supportTaken(otherId, support.name)) add([otherId, support.name], [id, seat.name], member);
+          continue;
+        }
+        const surface = parts[member.part].category === 'wall' ? floorSurface(other) : undefined;
+        if (!surface) continue;
+        const [x, y] = seat.point;
+        const offset = x - other.originIn[0];
+        if (x >= surface.left - epsilon && x <= surface.right + epsilon && Math.abs(y - surface.y) <= epsilon
+          && !supportTaken(otherId, 'top-surface', offset)) add([otherId, 'top-surface'], [id, seat.name], member, offset);
       }
     }
   }
@@ -194,13 +231,17 @@ export function putMember(house: House, id: string, member: Member) {
 }
 
 export function changeMemberMaterial(house: House, id: string, part: MemberPartId) {
+  return reshapeMember(house, id, { ...house.members[id], part });
+}
+
+export function reshapeMember(house: House, id: string, member: Member) {
   const previous = house.members[id];
-  const member = { ...previous, part };
   const oldSupports = sockets(previous, 'supports');
   const newSupports = sockets(member, 'supports');
   const rise = oldSupports.length ? newSupports[0].point[1] - oldSupports[0].point[1] : 0;
+  const carry = !member.rotationDeg && (parts[member.part].category !== 'wall' || rise > 0) ? rise : 0;
   const affected = new Set([id]);
-  if (rise) {
+  if (carry) {
     for (const supportId of affected) {
       for (const joint of house.joints) {
         if (joint.support[0] === supportId) affected.add(joint.seat[0]);
@@ -211,16 +252,21 @@ export function changeMemberMaterial(house: House, id: string, part: MemberPartI
   for (const dependent of affected) {
     if (dependent === id) continue;
     const [x, y] = members[dependent].originIn;
-    members[dependent] = { ...members[dependent], originIn: [x, y + rise] };
+    members[dependent] = { ...members[dependent], originIn: [x, y + carry] };
   }
   const next = { ...house, members };
   for (const changed of affected) {
     const issue = memberIssue(next, changed, members[changed]) ?? incompatibleContact(next, changed, members[changed]);
     if (issue) return { issue };
   }
+  for (const [finishId, finish] of Object.entries(next.finishes)) {
+    if (!affected.has(finish.host)) continue;
+    const issue = finishIssue(next, finishId, finish);
+    if (issue) return { issue };
+  }
   if (next.figure && affected.has(next.figure.floor)) {
     const [x, y] = next.figure.feetIn;
-    next.figure = { ...next.figure, feetIn: [x, y + rise] };
+    next.figure = { ...next.figure, feetIn: [x, y + carry] };
   }
   next.joints = reconnect(next, affected);
   return { house: next };
@@ -237,8 +283,10 @@ export function removeObject(house: House, id: string): House {
 }
 
 export function houseCost(house: House) {
-  return [...Object.values(house.members), ...Object.values(house.finishes)]
-    .reduce((total, object) => total + parts[object.part].priceUsdPerPlacement, 0);
+  const members = Object.values(house.members).reduce((sum, member) => sum + partPriceUsd(member.part, memberGeometry(member)), 0);
+  const finishes = Object.values(house.finishes).reduce((sum, finish) => sum + partPriceUsd(finish.part,
+    finish.part === 'asphalt-roof-finish' ? memberGeometry(house.members[finish.host]) : undefined), 0);
+  return Math.round((members + finishes) * 100) / 100;
 }
 
 export function supportedMembers(house: House) {
@@ -260,34 +308,36 @@ export function supportedMembers(house: House) {
   return supported;
 }
 
-export function roomOnFloor(house: House, id: string, supported: Set<string>) {
+export function roomsOnFloor(house: House, id: string, supported: Set<string>) {
   const floor = house.members[id];
-  if (!floor || !supported.has(id)) return undefined;
+  if (!floor || !supported.has(id)) return [];
   const floorCategory = parts[floor.part].category;
-  if (floorCategory !== 'floor' && floorCategory !== 'foundation') return undefined;
-  const [left, right] = sockets(floor, 'supports');
-  const walls = [left, right].map(({ name }) => house.joints.find(({ seat, support }) => sameSocket(support, [id, name])
-    && parts[house.members[seat[0]].part].category === 'wall')?.seat[0]);
-  if (!walls[0] || !walls[1] || walls[0] === walls[1]) return undefined;
-  const [leftWall, rightWall] = walls as [string, string];
-  const overhead = house.joints.find(({ support, seat }) => {
-    if (support[0] !== leftWall || !supported.has(seat[0])) return false;
-    const category = parts[house.members[seat[0]].part].category;
-    return (category === 'ceiling' || category === 'roof' || category === 'floor')
-      && house.joints.some((joint) => joint.support[0] === rightWall && joint.seat[0] === seat[0]);
-  });
-  if (!overhead) return undefined;
-  const leftShape = parts[house.members[leftWall].part].geometry;
-  const rightShape = parts[house.members[rightWall].part].geometry;
-  return {
-    left: left.point[0] + leftShape.widthIn / 2,
-    right: right.point[0] - rightShape.widthIn / 2,
-    floorY: left.point[1],
-    ceilingY: jointPoint(house, overhead)[1],
-  };
+  if (floorCategory !== 'floor' && floorCategory !== 'foundation') return [];
+  const wallIds = house.joints.filter(({ support, seat }) => support[0] === id && parts[house.members[seat[0]].part].category === 'wall')
+    .map(({ seat }) => seat[0]).sort((a, b) => house.members[a].originIn[0] - house.members[b].originIn[0]);
+  const floorY = sockets(floor, 'supports')[0].point[1];
+  const rooms = [];
+  for (const [overheadId, overhead] of Object.entries(house.members)) {
+    const category = parts[overhead.part].category;
+    if (!supported.has(overheadId) || (category !== 'roof' && category !== 'ceiling' && category !== 'floor')) continue;
+    const bearings = house.joints.filter(({ seat, support }) => seat[0] === overheadId && wallIds.includes(support[0]));
+    if (bearings.length !== 2) continue;
+    const indices = bearings.map(({ support }) => wallIds.indexOf(support[0]));
+    const ceilingY = jointPoint(house, bearings[0])[1];
+    for (let index = Math.min(...indices); index < Math.max(...indices); index += 1) {
+      const leftWall = house.members[wallIds[index]];
+      const rightWall = house.members[wallIds[index + 1]];
+      rooms.push({
+        left: leftWall.originIn[0] + memberGeometry(leftWall).widthIn / 2,
+        right: rightWall.originIn[0] - memberGeometry(rightWall).widthIn / 2,
+        floorY, ceilingY,
+      });
+    }
+  }
+  return rooms;
 }
 
-export function figureFits(room: NonNullable<ReturnType<typeof roomOnFloor>>, [x, y]: Point) {
+export function figureFits(room: ReturnType<typeof roomsOnFloor>[number], [x, y]: Point) {
   const halfWidth = rules.figure.collisionWidthIn / 2;
   return Number.isFinite(x) && Math.abs(room.floorY - y) <= epsilon && x - halfWidth >= room.left
     && x + halfWidth <= room.right && y + rules.figure.heightIn <= room.ceilingY;
@@ -296,7 +346,7 @@ export function figureFits(room: NonNullable<ReturnType<typeof roomOnFloor>>, [x
 function checkJoints(house: House): Issue | undefined {
   const occupiedSeats = new Set<string>();
   const occupiedSupports = new Set<string>();
-  for (const { seat, support, preset } of house.joints) {
+  for (const { seat, support, preset, surfaceXIn } of house.joints) {
     const [id, seatName] = seat;
     const member = house.members[id];
     const target = member && !member.rotationDeg && sockets(member, 'seats').find(({ name }) => name === seatName);
@@ -307,11 +357,18 @@ function checkJoints(house: House): Issue | undefined {
         || !connectionPreset('ground', member.part)) return fault;
     } else {
       const backing = house.members[support[0]];
-      const socket = backing && !backing.rotationDeg && sockets(backing, 'supports').find(({ name }) => name === support[1]);
-      if (!socket || !samePoint(socket.point, target.point) || occupiedSupports.has(support.join('/'))) return fault;
+      if (!backing || backing.rotationDeg) return fault;
+      const key = surfaceXIn === undefined ? support.join('/') : `${support.join('/')}/${surfaceXIn}`;
+      let point: Point | undefined;
+      if (support[1] === 'top-surface' && surfaceXIn !== undefined && parts[member.part].category === 'wall') {
+        const surface = floorSurface(backing);
+        const x = backing.originIn[0] + surfaceXIn;
+        if (surface && x >= surface.left - epsilon && x <= surface.right + epsilon) point = [x, surface.y];
+      } else if (surfaceXIn === undefined) point = sockets(backing, 'supports').find(({ name }) => name === support[1])?.point;
+      if (!point || !samePoint(point, target.point) || occupiedSupports.has(key)) return fault;
       const expected = connectionPreset(parts[backing.part].category, member.part, preset);
       if (!expected || (preset && preset !== expected)) return fault;
-      occupiedSupports.add(support.join('/'));
+      occupiedSupports.add(key);
     }
     occupiedSeats.add(seat.join('/'));
   }
@@ -343,8 +400,8 @@ export function validateHouse(house: House): Issue | undefined {
     if (issue) return issue;
   }
   if (!house.figure) return { message: 'Place the figure on a supported floor inside the house.' };
-  const room = roomOnFloor(house, house.figure.floor, supported);
-  if (!room || !figureFits(room, house.figure.feetIn)) {
+  const figure = house.figure;
+  if (!roomsOnFloor(house, figure.floor, supported).some((room) => figureFits(room, figure.feetIn))) {
     return { objectId: FIGURE_ID, message: 'Move the figure onto an anchored floor between connected walls with shelter above.' };
   }
 }

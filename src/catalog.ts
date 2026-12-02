@@ -4,6 +4,7 @@ import { INCHES_PER_FOOT } from './viewport';
 export const { parts } = catalog;
 export type PartId = keyof typeof parts;
 type Part = (typeof catalog.parts)[PartId];
+type Geometry = Part['geometry'];
 export type MemberPartId = { [Id in PartId]: 'seats' extends keyof (typeof parts)[Id] ? Id : never }[PartId];
 export type FinishPartId = Exclude<PartId, MemberPartId>;
 
@@ -49,7 +50,7 @@ export function materialName(part: Part) {
   return 'plywoodThicknessIn' in part.weight ? 'Lumber and plywood' : materialNames[part.material];
 }
 
-export function partDimensions({ geometry }: Part) {
+export function partDimensions({ geometry }: { geometry: Geometry }) {
   if ('riseIn' in geometry) {
     return `${geometry.widthIn} in eave span · ${geometry.riseIn} in rise · ${geometry.depthIn} in deep`;
   }
@@ -64,11 +65,11 @@ export function costLabel(usd: number) {
   return `${usd.toLocaleString('en-US', { maximumFractionDigits: 2 })} USD`;
 }
 
-export function partWeightLbf(id: PartId) {
-  const { geometry, weight } = parts[id];
+export function partWeightLbf(id: PartId, geometry: Geometry = parts[id].geometry) {
+  const { geometry: standard, weight } = parts[id];
   const densities = catalog.weightDensityLbfPerFt3;
   const inchesPerCubicFoot = INCHES_PER_FOOT ** 3;
-  const roof = parts['lumber-gable-roof'].geometry;
+  const roof = 'riseIn' in geometry ? geometry : parts['lumber-gable-roof'].geometry;
   const roofSlopeIn = Math.hypot(roof.widthIn / 2, roof.riseIn);
   if ('fixedLbf' in weight) return weight.fixedLbf;
   if ('hostSurfaceLbfPerFt2' in weight) {
@@ -82,10 +83,22 @@ export function partWeightLbf(id: PartId) {
   if (!('framing' in weight)) throw new Error(`Missing weight definition for ${id}`);
   const framingIn3 = weight.framing.reduce((total, board) => {
     const [thickness, depth] = catalog.lumberStock[board.stock as keyof typeof catalog.lumberStock].actualIn;
-    const length = 'lengthFrom' in board ? roofSlopeIn : board.lengthIn;
+    let length = 'lengthFrom' in board ? roofSlopeIn : board.lengthIn;
+    if ('resizeAxis' in board && board.resizeAxis === 'width' && 'widthIn' in geometry && 'widthIn' in standard) {
+      length += geometry.widthIn - standard.widthIn;
+    }
+    if ('resizeAxis' in board && board.resizeAxis === 'height' && 'heightIn' in geometry && 'heightIn' in standard) {
+      length += geometry.heightIn - standard.heightIn;
+    }
     return total + board.count * thickness * depth * length;
   }, 0);
   const plywoodIn3 = 'plywoodThicknessIn' in weight && 'depthIn' in geometry
     ? geometry.widthIn * geometry.depthIn * weight.plywoodThicknessIn : 0;
   return (framingIn3 * densities.softwood + plywoodIn3 * densities.plywood) / inchesPerCubicFoot;
+}
+
+export function partPriceUsd(id: PartId, geometry?: Geometry) {
+  const price = parts[id].priceUsdPerPlacement;
+  if (!geometry) return price;
+  return Math.round(100 * price * partWeightLbf(id, geometry) / partWeightLbf(id)) / 100;
 }

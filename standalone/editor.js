@@ -587,7 +587,8 @@
 					"framing": [{
 						"stock": "two-by-eight",
 						"count": 7,
-						"lengthIn": 156
+						"lengthIn": 156,
+						"resizeAxis": "width"
 					}],
 					"plywoodThicknessIn": .75
 				},
@@ -641,7 +642,8 @@
 				"weight": { "framing": [{
 					"stock": "two-by-four",
 					"count": 7,
-					"lengthIn": 93
+					"lengthIn": 93,
+					"resizeAxis": "height"
 				}, {
 					"stock": "two-by-four",
 					"count": 2,
@@ -685,7 +687,8 @@
 				"weight": { "framing": [{
 					"stock": "two-by-six",
 					"count": 7,
-					"lengthIn": 156
+					"lengthIn": 156,
+					"resizeAxis": "width"
 				}] },
 				"seats": {
 					"left-bottom": [0, 0],
@@ -716,7 +719,8 @@
 				}, {
 					"stock": "two-by-six",
 					"count": 7,
-					"lengthIn": 144
+					"lengthIn": 144,
+					"resizeAxis": "width"
 				}] },
 				"seats": {
 					"left-eave": [0, 0],
@@ -973,11 +977,11 @@
 	function costLabel(usd) {
 		return `${usd.toLocaleString("en-US", { maximumFractionDigits: 2 })} USD`;
 	}
-	function partWeightLbf(id) {
-		const { geometry, weight } = parts[id];
+	function partWeightLbf(id, geometry = parts[id].geometry) {
+		const { geometry: standard, weight } = parts[id];
 		const densities = catalog_default.weightDensityLbfPerFt3;
 		const inchesPerCubicFoot = 1728;
-		const roof = parts["lumber-gable-roof"].geometry;
+		const roof = "riseIn" in geometry ? geometry : parts["lumber-gable-roof"].geometry;
 		const roofSlopeIn = Math.hypot(roof.widthIn / 2, roof.riseIn);
 		if ("fixedLbf" in weight) return weight.fixedLbf;
 		if ("hostSurfaceLbfPerFt2" in weight) return 2 * roofSlopeIn * roof.depthIn / 144 * weight.hostSurfaceLbfPerFt2;
@@ -985,11 +989,18 @@
 		if (!("framing" in weight)) throw new Error(`Missing weight definition for ${id}`);
 		const framingIn3 = weight.framing.reduce((total, board) => {
 			const [thickness, depth] = catalog_default.lumberStock[board.stock].actualIn;
-			const length = "lengthFrom" in board ? roofSlopeIn : board.lengthIn;
+			let length = "lengthFrom" in board ? roofSlopeIn : board.lengthIn;
+			if ("resizeAxis" in board && board.resizeAxis === "width" && "widthIn" in geometry && "widthIn" in standard) length += geometry.widthIn - standard.widthIn;
+			if ("resizeAxis" in board && board.resizeAxis === "height" && "heightIn" in geometry && "heightIn" in standard) length += geometry.heightIn - standard.heightIn;
 			return total + board.count * thickness * depth * length;
 		}, 0);
 		const plywoodIn3 = "plywoodThicknessIn" in weight && "depthIn" in geometry ? geometry.widthIn * geometry.depthIn * weight.plywoodThicknessIn : 0;
 		return (framingIn3 * densities.softwood + plywoodIn3 * densities.plywood) / inchesPerCubicFoot;
+	}
+	function partPriceUsd(id, geometry) {
+		const price = parts[id].priceUsdPerPlacement;
+		if (!geometry) return price;
+		return Math.round(100 * price * partWeightLbf(id, geometry) / partWeightLbf(id)) / 100;
 	}
 	// src/house.ts
 	var groundIn = rules_default.editor.groundYIn;
@@ -1021,8 +1032,22 @@
 			[x, y + height]
 		];
 	}
-	function outline(member) {
+	function memberGeometry(member) {
 		const geometry = parts[member.part].geometry;
+		const size = member.dimensions;
+		const widthIn = size?.widthIn ?? geometry.widthIn;
+		return "riseIn" in geometry ? {
+			...geometry,
+			widthIn,
+			riseIn: size?.riseIn ?? geometry.riseIn
+		} : {
+			...geometry,
+			widthIn,
+			heightIn: size?.heightIn ?? geometry.heightIn
+		};
+	}
+	function outline(member) {
+		const geometry = memberGeometry(member);
 		return ("riseIn" in geometry ? [
 			[0, 0],
 			[geometry.widthIn, 0],
@@ -1059,6 +1084,11 @@
 			objectId: id,
 			message: "The part must have finite coordinates."
 		};
+		const shape = memberGeometry(member);
+		if (shape.widthIn <= 0 || ("riseIn" in shape ? shape.riseIn : shape.heightIn) <= 0) return {
+			objectId: id,
+			message: "Use positive dimensions for the part."
+		};
 		if (pointList.some(([, y]) => y < groundIn - epsilon)) return {
 			objectId: id,
 			message: "Keep the entire part above the ground line."
@@ -1082,7 +1112,7 @@
 		};
 		const onHost = Object.entries(house.finishes).filter(([otherId, other]) => otherId !== id && other.host === finish.host);
 		if ("heightIn" in part.geometry) {
-			const shape = parts[host.part].geometry;
+			const shape = memberGeometry(host);
 			if (!finish.wallFaceOriginIn || !("heightIn" in shape)) return {
 				objectId: id,
 				message: "Choose a position on the wall face."
@@ -1102,10 +1132,26 @@
 		};
 	}
 	function sockets(member, kind) {
-		return Object.entries(parts[member.part][kind]).map(([name, coordinates]) => ({
-			name,
-			point: localToWorld(member, coordinates)
-		}));
+		const template = parts[member.part];
+		const shape = memberGeometry(member);
+		const widthChange = shape.widthIn - template.geometry.widthIn;
+		return Object.entries(template[kind]).map(([name, [x, y]]) => {
+			return {
+				name,
+				point: localToWorld(member, [name === "ground-center" ? x + widthChange / 2 : name.startsWith("right-") ? x + widthChange : x, kind === "supports" && "heightIn" in shape ? shape.heightIn : y])
+			};
+		});
+	}
+	function floorSurface(member) {
+		if (member.rotationDeg || parts[member.part].category !== "floor") return void 0;
+		const shape = memberGeometry(member);
+		if (!("xMinIn" in shape)) return void 0;
+		const [x, y] = member.originIn;
+		return {
+			left: x + shape.xMinIn,
+			right: x + shape.xMinIn + shape.widthIn,
+			y: y + shape.heightIn
+		};
 	}
 	function samePoint(a, b) {
 		return Math.abs(a[0] - b[0]) <= epsilon && Math.abs(a[1] - b[1]) <= epsilon;
@@ -1120,15 +1166,16 @@
 		const members = Object.entries(house.members);
 		const next = house.joints.filter(({ seat, support }) => !affected.has(seat[0]) && !affected.has(support[0]));
 		const seatTaken = (id, name) => next.some(({ seat }) => sameSocket(seat, [id, name]));
-		const supportTaken = (id, name) => next.some(({ support }) => sameSocket(support, [id, name]));
-		function add(support, seat, member) {
+		const supportTaken = (id, name, surfaceXIn) => next.some((joint) => sameSocket(joint.support, [id, name]) && joint.surfaceXIn === surfaceXIn);
+		function add(support, seat, member, surfaceXIn) {
 			const from = support[0] === "ground" ? "ground" : parts[house.members[support[0]].part].category;
-			const previous = house.joints.find((joint) => sameSocket(joint.support, support) && sameSocket(joint.seat, seat));
+			const previous = house.joints.find((joint) => joint.support[0] === support[0] && sameSocket(joint.seat, seat));
 			const preset = connectionPreset(from, member.part, previous?.preset);
 			if (preset) next.push({
 				support,
 				seat,
-				preset
+				preset,
+				...surfaceXIn === void 0 ? {} : { surfaceXIn }
 			});
 		}
 		for (const [id, member] of members) {
@@ -1139,9 +1186,17 @@
 				for (const [otherId, other] of members) {
 					if (id === otherId || other.rotationDeg || !affected.has(id) && !affected.has(otherId)) continue;
 					if (!connectionPreset(parts[other.part].category, member.part)) continue;
-					const support = sockets(other, "supports").find((socket) => samePoint(socket.point, seat.point) && !supportTaken(otherId, socket.name));
-					if (!support || seatTaken(id, seat.name)) continue;
-					add([otherId, support.name], [id, seat.name], member);
+					if (seatTaken(id, seat.name)) continue;
+					const support = sockets(other, "supports").find((socket) => samePoint(socket.point, seat.point));
+					if (support) {
+						if (!supportTaken(otherId, support.name)) add([otherId, support.name], [id, seat.name], member);
+						continue;
+					}
+					const surface = parts[member.part].category === "wall" ? floorSurface(other) : void 0;
+					if (!surface) continue;
+					const [x, y] = seat.point;
+					const offset = x - other.originIn[0];
+					if (x >= surface.left - epsilon && x <= surface.right + epsilon && Math.abs(y - surface.y) <= epsilon && !supportTaken(otherId, "top-surface", offset)) add([otherId, "top-surface"], [id, seat.name], member, offset);
 				}
 			}
 		}
@@ -1181,16 +1236,18 @@
 		return next;
 	}
 	function changeMemberMaterial(house, id, part) {
-		const previous = house.members[id];
-		const member = {
-			...previous,
+		return reshapeMember(house, id, {
+			...house.members[id],
 			part
-		};
-		const oldSupports = sockets(previous, "supports");
+		});
+	}
+	function reshapeMember(house, id, member) {
+		const oldSupports = sockets(house.members[id], "supports");
 		const newSupports = sockets(member, "supports");
 		const rise = oldSupports.length ? newSupports[0].point[1] - oldSupports[0].point[1] : 0;
+		const carry = !member.rotationDeg && (parts[member.part].category !== "wall" || rise > 0) ? rise : 0;
 		const affected = /* @__PURE__ */ new Set([id]);
-		if (rise) {
+		if (carry) {
 			for (const supportId of affected) for (const joint of house.joints) if (joint.support[0] === supportId) affected.add(joint.seat[0]);
 		}
 		const members = {
@@ -1202,7 +1259,7 @@
 			const [x, y] = members[dependent].originIn;
 			members[dependent] = {
 				...members[dependent],
-				originIn: [x, y + rise]
+				originIn: [x, y + carry]
 			};
 		}
 		const next = {
@@ -1213,11 +1270,16 @@
 			const issue = memberIssue(next, changed, members[changed]) ?? incompatibleContact(next, changed, members[changed]);
 			if (issue) return { issue };
 		}
+		for (const [finishId, finish] of Object.entries(next.finishes)) {
+			if (!affected.has(finish.host)) continue;
+			const issue = finishIssue(next, finishId, finish);
+			if (issue) return { issue };
+		}
 		if (next.figure && affected.has(next.figure.floor)) {
 			const [x, y] = next.figure.feetIn;
 			next.figure = {
 				...next.figure,
-				feetIn: [x, y + rise]
+				feetIn: [x, y + carry]
 			};
 		}
 		next.joints = reconnect(next, affected);
@@ -1233,7 +1295,9 @@
 		};
 	}
 	function houseCost(house) {
-		return [...Object.values(house.members), ...Object.values(house.finishes)].reduce((total, object) => total + parts[object.part].priceUsdPerPlacement, 0);
+		const members = Object.values(house.members).reduce((sum, member) => sum + partPriceUsd(member.part, memberGeometry(member)), 0);
+		const finishes = Object.values(house.finishes).reduce((sum, finish) => sum + partPriceUsd(finish.part, finish.part === "asphalt-roof-finish" ? memberGeometry(house.members[finish.host]) : void 0), 0);
+		return Math.round((members + finishes) * 100) / 100;
 	}
 	function supportedMembers(house) {
 		const supported = /* @__PURE__ */ new Set(["ground"]);
@@ -1250,29 +1314,33 @@
 		}
 		return supported;
 	}
-	function roomOnFloor(house, id, supported) {
+	function roomsOnFloor(house, id, supported) {
 		const floor = house.members[id];
-		if (!floor || !supported.has(id)) return void 0;
+		if (!floor || !supported.has(id)) return [];
 		const floorCategory = parts[floor.part].category;
-		if (floorCategory !== "floor" && floorCategory !== "foundation") return void 0;
-		const [left, right] = sockets(floor, "supports");
-		const walls = [left, right].map(({ name }) => house.joints.find(({ seat, support }) => sameSocket(support, [id, name]) && parts[house.members[seat[0]].part].category === "wall")?.seat[0]);
-		if (!walls[0] || !walls[1] || walls[0] === walls[1]) return void 0;
-		const [leftWall, rightWall] = walls;
-		const overhead = house.joints.find(({ support, seat }) => {
-			if (support[0] !== leftWall || !supported.has(seat[0])) return false;
-			const category = parts[house.members[seat[0]].part].category;
-			return (category === "ceiling" || category === "roof" || category === "floor") && house.joints.some((joint) => joint.support[0] === rightWall && joint.seat[0] === seat[0]);
-		});
-		if (!overhead) return void 0;
-		const leftShape = parts[house.members[leftWall].part].geometry;
-		const rightShape = parts[house.members[rightWall].part].geometry;
-		return {
-			left: left.point[0] + leftShape.widthIn / 2,
-			right: right.point[0] - rightShape.widthIn / 2,
-			floorY: left.point[1],
-			ceilingY: jointPoint(house, overhead)[1]
-		};
+		if (floorCategory !== "floor" && floorCategory !== "foundation") return [];
+		const wallIds = house.joints.filter(({ support, seat }) => support[0] === id && parts[house.members[seat[0]].part].category === "wall").map(({ seat }) => seat[0]).sort((a, b) => house.members[a].originIn[0] - house.members[b].originIn[0]);
+		const floorY = sockets(floor, "supports")[0].point[1];
+		const rooms = [];
+		for (const [overheadId, overhead] of Object.entries(house.members)) {
+			const category = parts[overhead.part].category;
+			if (!supported.has(overheadId) || category !== "roof" && category !== "ceiling" && category !== "floor") continue;
+			const bearings = house.joints.filter(({ seat, support }) => seat[0] === overheadId && wallIds.includes(support[0]));
+			if (bearings.length !== 2) continue;
+			const indices = bearings.map(({ support }) => wallIds.indexOf(support[0]));
+			const ceilingY = jointPoint(house, bearings[0])[1];
+			for (let index = Math.min(...indices); index < Math.max(...indices); index += 1) {
+				const leftWall = house.members[wallIds[index]];
+				const rightWall = house.members[wallIds[index + 1]];
+				rooms.push({
+					left: leftWall.originIn[0] + memberGeometry(leftWall).widthIn / 2,
+					right: rightWall.originIn[0] - memberGeometry(rightWall).widthIn / 2,
+					floorY,
+					ceilingY
+				});
+			}
+		}
+		return rooms;
 	}
 	function figureFits(room, [x, y]) {
 		const halfWidth = rules_default.figure.collisionWidthIn / 2;
@@ -1281,7 +1349,7 @@
 	function checkJoints(house) {
 		const occupiedSeats = /* @__PURE__ */ new Set();
 		const occupiedSupports = /* @__PURE__ */ new Set();
-		for (const { seat, support, preset } of house.joints) {
+		for (const { seat, support, preset, surfaceXIn } of house.joints) {
 			const [id, seatName] = seat;
 			const member = house.members[id];
 			const target = member && !member.rotationDeg && sockets(member, "seats").find(({ name }) => name === seatName);
@@ -1294,11 +1362,18 @@
 				if (seatName !== "ground-center" || Math.abs(target.point[1] - groundIn) > epsilon || !connectionPreset("ground", member.part)) return fault;
 			} else {
 				const backing = house.members[support[0]];
-				const socket = backing && !backing.rotationDeg && sockets(backing, "supports").find(({ name }) => name === support[1]);
-				if (!socket || !samePoint(socket.point, target.point) || occupiedSupports.has(support.join("/"))) return fault;
+				if (!backing || backing.rotationDeg) return fault;
+				const key = surfaceXIn === void 0 ? support.join("/") : `${support.join("/")}/${surfaceXIn}`;
+				let point;
+				if (support[1] === "top-surface" && surfaceXIn !== void 0 && parts[member.part].category === "wall") {
+					const surface = floorSurface(backing);
+					const x = backing.originIn[0] + surfaceXIn;
+					if (surface && x >= surface.left - epsilon && x <= surface.right + epsilon) point = [x, surface.y];
+				} else if (surfaceXIn === void 0) point = sockets(backing, "supports").find(({ name }) => name === support[1])?.point;
+				if (!point || !samePoint(point, target.point) || occupiedSupports.has(key)) return fault;
 				const expected = connectionPreset(parts[backing.part].category, member.part, preset);
 				if (!expected || preset && preset !== expected) return fault;
-				occupiedSupports.add(support.join("/"));
+				occupiedSupports.add(key);
 			}
 			occupiedSeats.add(seat.join("/"));
 		}
@@ -1330,8 +1405,8 @@
 			if (issue) return issue;
 		}
 		if (!house.figure) return { message: "Place the figure on a supported floor inside the house." };
-		const room = roomOnFloor(house, house.figure.floor, supported);
-		if (!room || !figureFits(room, house.figure.feetIn)) return {
+		const figure = house.figure;
+		if (!roomsOnFloor(house, figure.floor, supported).some((room) => figureFits(room, figure.feetIn))) return {
 			objectId: FIGURE_ID,
 			message: "Move the figure onto an anchored floor between connected walls with shelter above."
 		};
@@ -1461,16 +1536,18 @@
 		return steps === 0 ? 0 : steps * gridIn;
 	}
 	function placementHandle(member) {
-		const { category, geometry } = parts[member.part];
+		const { category } = parts[member.part];
+		const geometry = memberGeometry(member);
 		if (category === "wall") return member.originIn;
 		const left = "xMinIn" in geometry ? geometry.xMinIn : 0;
 		return [member.originIn[0] + left + geometry.widthIn / 2, member.originIn[1]];
 	}
-	function memberAt(house, id, part, rotationDeg, pointer) {
+	function memberAt(house, id, part, rotationDeg, pointer, dimensions, preciseWall = false) {
 		const basis = {
 			part,
 			originIn: [0, 0],
-			rotationDeg
+			rotationDeg,
+			dimensions
 		};
 		const [pivotX, pivotY] = placementHandle(basis);
 		const raw = [pointer[0] - pivotX, pointer[1] - pivotY];
@@ -1486,6 +1563,10 @@
 		const free = (otherId, socket, kind) => !house.joints.some((joint) => joint[kind][0] === otherId && joint[kind][1] === socket && joint.seat[0] !== id && joint.support[0] !== id);
 		let nearest = grid;
 		let distance = snapDistanceIn;
+		let fallback = grid;
+		let heightGap = snapDistanceIn;
+		const category = parts[part].category;
+		const width = memberGeometry(basis).widthIn;
 		function offer(existing, local) {
 			const origin = [existing[0] - local[0], existing[1] - local[1]];
 			const gap = Math.hypot(origin[0] - raw[0], origin[1] - raw[1]);
@@ -1496,9 +1577,23 @@
 		}
 		for (const [otherId, existing] of Object.entries(house.members)) {
 			if (otherId === id || existing.rotationDeg) continue;
-			if (connectionPreset(parts[existing.part].category, part)) for (const support of sockets(existing, "supports")) {
-				if (!free(otherId, support.name, "support")) continue;
-				for (const seat of sockets(basis, "seats")) offer(support.point, seat.point);
+			if (connectionPreset(parts[existing.part].category, part)) {
+				const supports = sockets(existing, "supports");
+				const surface = category === "wall" ? floorSurface(existing) : void 0;
+				const closeToSocket = supports.some(({ point, name }) => Math.abs(point[0] - raw[0]) <= 4 && free(otherId, name, "support"));
+				if (surface && (preciseWall || !closeToSocket) && raw[0] >= surface.left && raw[0] <= surface.right) offer([Math.max(surface.left, Math.min(surface.right, Math.round(raw[0]))), surface.y], [0, 0]);
+				else for (const support of supports) {
+					if (!free(otherId, support.name, "support")) continue;
+					for (const seat of sockets(basis, "seats")) offer(support.point, seat.point);
+				}
+				if (category === "floor" || category === "ceiling" || category === "roof") for (const { point: [x, y] } of supports) {
+					const underSpan = x >= grid[0] - snapDistanceIn && x <= grid[0] + width + snapDistanceIn;
+					const gap = Math.abs(y - raw[1]);
+					if (underSpan && gap < heightGap) {
+						fallback = [grid[0], y];
+						heightGap = gap;
+					}
+				}
 			}
 			if (connectionPreset(parts[part].category, existing.part)) for (const seat of sockets(existing, "seats")) {
 				if (!free(otherId, seat.name, "seat")) continue;
@@ -1507,7 +1602,7 @@
 		}
 		return {
 			...basis,
-			originIn: nearest
+			originIn: nearest === grid ? fallback : nearest
 		};
 	}
 	function finishAt(house, part, pointer) {
@@ -1524,7 +1619,7 @@
 		let distance = 1e400;
 		for (const [id, wall] of matches) {
 			const [x, y] = worldToLocal(wall, pointer);
-			const geometry = parts[wall.part].geometry;
+			const geometry = memberGeometry(wall);
 			if (!("heightIn" in geometry) || Math.abs(x) > geometry.depthIn / 2 || y < 0 || y > geometry.heightIn) continue;
 			if (Math.abs(x) >= distance) continue;
 			distance = Math.abs(x);
@@ -1540,15 +1635,14 @@
 		const supported = supportedMembers(house);
 		let highest = -1e400;
 		let placement = null;
-		for (const id of Object.keys(house.members)) {
-			const room = roomOnFloor(house, id, supported);
-			if (!room || pointer[1] < room.floorY - gridIn / 4 || pointer[1] > room.ceilingY || room.floorY <= highest) continue;
-			const feetIn = [snapGrid(pointer[0]), room.floorY];
-			if (!figureFits(room, [pointer[0], room.floorY]) || !figureFits(room, feetIn)) continue;
+		for (const id of Object.keys(house.members)) for (const room of roomsOnFloor(house, id, supported)) {
+			if (pointer[1] < room.floorY - gridIn / 4 || pointer[1] > room.ceilingY || room.floorY <= highest) continue;
+			if (!figureFits(room, [pointer[0], room.floorY])) continue;
+			const gridFeet = [snapGrid(pointer[0]), room.floorY];
 			highest = room.floorY;
 			placement = {
 				floor: id,
-				feetIn
+				feetIn: figureFits(room, gridFeet) ? gridFeet : [pointer[0], room.floorY]
 			};
 		}
 		return placement;
@@ -1560,6 +1654,82 @@
 		}
 		for (const [id, finish] of Object.entries(house.finishes).reverse()) if (containsPoint(finishOutline(house, finish), pointer, 1)) return id;
 		return Object.entries(house.members).reverse().find(([, member]) => containsPoint(outline(member), pointer, 2))?.[0];
+	}
+	// src/resize.ts
+	function resizeHandles(member) {
+		const category = parts[member.part].category;
+		const shape = memberGeometry(member);
+		const left = "xMinIn" in shape ? shape.xMinIn : 0;
+		const height = "riseIn" in shape ? shape.riseIn : shape.heightIn;
+		const handles = [];
+		if (category !== "wall") {
+			const sideY = category === "roof" ? 0 : height / 2;
+			handles.push({
+				edge: "left",
+				point: localToWorld(member, [left, sideY]),
+				horizontal: true,
+				label: "Resize left edge"
+			});
+			handles.push({
+				edge: "right",
+				point: localToWorld(member, [left + shape.widthIn, sideY]),
+				horizontal: true,
+				label: "Resize right edge"
+			});
+		}
+		if (category === "wall" || category === "foundation" || category === "roof") {
+			const label = category === "foundation" ? "Resize foundation thickness" : category === "roof" ? "Resize roof rise" : "Resize wall height";
+			handles.push({
+				edge: "top",
+				point: localToWorld(member, [left + shape.widthIn / 2, height]),
+				horizontal: member.rotationDeg === 90,
+				label
+			});
+		}
+		return handles;
+	}
+	function resizeMember(member, edge, deltaIn) {
+		const geometry = memberGeometry(member);
+		const step = Math.round(deltaIn);
+		const dimensions = { ...member.dimensions };
+		if (edge === "top") {
+			if ("riseIn" in geometry) dimensions.riseIn = Math.max(1, geometry.riseIn + step);
+			else dimensions.heightIn = Math.max(parts[member.part].category === "wall" ? 4 : 1, geometry.heightIn + step);
+			return {
+				...member,
+				dimensions
+			};
+		}
+		const [x, y] = member.originIn;
+		const minimum = "riseIn" in geometry ? 1 : 13;
+		const width = Math.max(minimum, geometry.widthIn + (edge === "right" ? step : -step));
+		dimensions.widthIn = width;
+		const originIn = edge === "left" ? [x + geometry.widthIn - width, y] : member.originIn;
+		return {
+			...member,
+			originIn,
+			dimensions
+		};
+	}
+	function resizeWithSnap(house, id, member, edge, deltaIn, precise) {
+		const candidate = resizeMember(member, edge, deltaIn);
+		if (precise || edge === "top" || member.rotationDeg) return candidate;
+		const seat = sockets(candidate, "seats").find(({ name }) => name.startsWith(`${edge}-`));
+		const support = sockets(candidate, "supports").find(({ name }) => name.startsWith(`${edge}-`));
+		let correction = 0;
+		let distance = 4;
+		function offer([x, y], [targetX, targetY]) {
+			const gap = targetX - x;
+			if (Math.abs(y - targetY) > 1e-6 || Math.abs(gap) > distance) return;
+			distance = Math.abs(gap);
+			correction = gap;
+		}
+		for (const [otherId, other] of Object.entries(house.members)) {
+			if (otherId === id || other.rotationDeg) continue;
+			if (seat && connectionPreset(parts[other.part].category, member.part)) for (const target of sockets(other, "supports")) offer(seat.point, target.point);
+			if (support && parts[member.part].category === "foundation" && parts[other.part].category === "floor") for (const target of sockets(other, "seats")) offer(support.point, target.point);
+		}
+		return correction ? resizeMember(candidate, edge, correction) : candidate;
 	}
 	// src/scene.ts
 	var { playableBoundsFt } = rules_default.editor;
@@ -1795,6 +1965,8 @@
 	var objectList = document.getElementById("object-list");
 	var cost = document.getElementById("house-cost");
 	var referenceSelect = document.querySelector("#reference-house");
+	var resizeGroup = document.getElementById("resize-handles");
+	var resizeButtons = [...resizeGroup.querySelectorAll("button")];
 	var number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 	var categoryButtons = /* @__PURE__ */ new Map();
 	var house = emptyHouse();
@@ -1804,10 +1976,12 @@
 	var phase = "editing";
 	var selection;
 	var pointer;
+	var preciseWall = false;
 	var preview;
 	var message;
 	var buildRotation = 0;
 	var nextNumber = 1;
+	var resizeDrag;
 	function currentPart() {
 		return material.value;
 	}
@@ -1822,8 +1996,7 @@
 		material.replaceChildren(...partsFor(category).map(([id, part]) => new Option(materialName(part), id)));
 		if (preferred) material.value = preferred;
 	}
-	function showPart() {
-		const member = selectedMember();
+	function showPart(member = selectedMember()) {
 		const finish = selection ? house.finishes[selection] : void 0;
 		const showFigure = selection === "figure" || tool === "figure";
 		materialField.hidden = showFigure;
@@ -1843,9 +2016,11 @@
 		partSwatch.style.setProperty("--part-color", part.color);
 		partSwatch.dataset.part = part.category;
 		partName.textContent = part.name;
-		partSize.textContent = partDimensions(part);
-		partWeight.textContent = `${number.format(partWeightLbf(id))} lbf`;
-		partPrice.textContent = `${costLabel(part.priceUsdPerPlacement)} per placement`;
+		const geometry = member ? memberGeometry(member) : part.geometry;
+		const quantity = finish?.part === "asphalt-roof-finish" ? memberGeometry(house.members[finish.host]) : geometry;
+		partSize.textContent = partDimensions({ geometry });
+		partWeight.textContent = `${number.format(partWeightLbf(id, quantity))} lbf`;
+		partPrice.textContent = `${costLabel(partPriceUsd(id, quantity))} per placement`;
 		partPosition.hidden = !member && !finish;
 		if (member) partPosition.textContent = `${describePosition(member.originIn)}${part.category === "wall" ? ` · ${member.rotationDeg ?? 0}°` : ""}`;
 		if (finish) partPosition.textContent = `Host ${parts[house.members[finish.host].part].name.toLowerCase()}`;
@@ -1894,7 +2069,7 @@
 			}
 		};
 	}
-	function previewAt(point) {
+	function previewAt(point, precise = preciseWall) {
 		if (tool === "select") return void 0;
 		if (tool === "figure" || tool === "move" && selection === "figure") {
 			const figure = figureAt(house, point);
@@ -1911,7 +2086,7 @@
 		const part = (moving ? house.members[moving] ?? house.finishes[moving] : void 0)?.part ?? currentPart();
 		if (isMemberPart(part)) {
 			const rotation = moving ? house.members[moving]?.rotationDeg ?? 0 : buildRotation;
-			return memberPreview(id, memberAt(house, id, part, rotation, point));
+			return memberPreview(id, memberAt(house, id, part, rotation, point, moving ? house.members[moving]?.dimensions : void 0, precise));
 		}
 		const finish = finishAt(house, part, point);
 		if (!finish) return { issue: { message: `Choose a ${parts[part].hostCategory} for this finish.` } };
@@ -1943,10 +2118,11 @@
 	};
 	function refreshPreview() {
 		preview = pointer && phase === "editing" ? previewAt(pointer) : void 0;
-		const hint = tool === "build" && category === "wall" ? "Click an open top socket on a foundation or floor. Escape cancels." : toolHints[tool];
-		const text = message?.message ?? preview?.issue?.message ?? hint;
+		const hint = tool === "build" && category === "wall" ? "Click a foundation socket or anywhere along the top of a floor." : tool === "select" && selectedMember() ? "Drag the arrows to resize the selected part." : toolHints[tool];
+		const sizeIssue = resizeDrag?.result?.issue;
+		const text = sizeIssue?.message ?? (resizeDrag ? "Release the arrow to apply. Escape cancels." : message?.message ?? preview?.issue?.message ?? hint);
 		if (placementHelp.textContent !== text) placementHelp.textContent = text;
-		placementHelp.toggleAttribute("data-error", !!preview?.issue || !!message?.objectId);
+		placementHelp.toggleAttribute("data-error", !!sizeIssue || !!preview?.issue || !!message?.objectId);
 		refreshScene?.();
 	}
 	function render() {
@@ -2031,8 +2207,101 @@
 	}
 	var refreshScene = mountScene(canvas, (ctx, viewport) => {
 		const project = ([x, y]) => viewport.toScreen(x / 12, y / 12);
-		drawHouse(ctx, project, house, selection, phase === "editing" ? preview?.issue?.objectId ?? message?.objectId ?? issue?.objectId : void 0, preview?.ghost);
+		const displayHouse = resizeDrag?.result?.house ?? house;
+		const rejected = resizeDrag?.result?.issue && resizeDrag;
+		const ghost = rejected ? {
+			polygon: outline(rejected.draft),
+			invalid: true
+		} : preview?.ghost;
+		drawHouse(ctx, project, displayHouse, selection, phase === "editing" ? rejected?.result?.issue?.objectId ?? preview?.issue?.objectId ?? message?.objectId ?? issue?.objectId : void 0, ghost);
+		const member = phase === "editing" && tool === "select" && selection ? displayHouse.members[selection] : void 0;
+		const handles = member ? resizeHandles(member) : [];
+		resizeGroup.hidden = handles.length === 0;
+		if (resizeGroup.hidden) return;
+		const { width, height } = canvas.getBoundingClientRect();
+		for (const button of resizeButtons) {
+			const handle = handles.find(({ edge }) => edge === button.dataset.edge);
+			button.hidden = !handle;
+			if (!handle) continue;
+			const { x, y } = project(handle.point);
+			button.style.left = `${100 * x / width}%`;
+			button.style.top = `${100 * y / height}%`;
+			button.dataset.axis = handle.horizontal ? "horizontal" : "vertical";
+			button.setAttribute("aria-label", handle.label);
+			button.textContent = handle.horizontal ? "↔" : "↕";
+		}
 	});
+	function finishResize(apply) {
+		const drag = resizeDrag;
+		if (!drag) return;
+		resizeDrag = void 0;
+		if (apply && drag.result?.house) updateHouse(drag.result.house);
+		else {
+			message = apply ? drag.result?.issue : void 0;
+			render();
+		}
+	}
+	for (const button of resizeButtons) {
+		const edge = button.dataset.edge;
+		button.addEventListener("pointerdown", (event) => {
+			const member = selectedMember();
+			if (!selection || !member || event.button !== 0 || resizeDrag) return;
+			button.setPointerCapture(event.pointerId);
+			button.focus({ preventScroll: true });
+			resizeDrag = {
+				id: selection,
+				edge,
+				pointerId: event.pointerId,
+				start: worldToLocal(member, pointerIn(event)),
+				member,
+				draft: member
+			};
+			refreshPreview();
+		});
+		const updateDrag = (event) => {
+			if (!resizeDrag || resizeDrag.pointerId !== event.pointerId) return;
+			const drag = resizeDrag;
+			const local = worldToLocal(drag.member, pointerIn(event));
+			const axis = drag.edge === "top" ? 1 : 0;
+			const delta = local[axis] - drag.start[axis];
+			if (Math.round(delta) === 0) {
+				drag.draft = drag.member;
+				drag.result = void 0;
+			} else {
+				drag.draft = resizeWithSnap(house, drag.id, drag.member, drag.edge, delta, event.shiftKey);
+				drag.result = reshapeMember(house, drag.id, drag.draft);
+			}
+			showPart(drag.result?.house?.members[drag.id]);
+			cost.textContent = costLabel(houseCost(drag.result?.house ?? house));
+			refreshPreview();
+		};
+		button.addEventListener("pointermove", updateDrag);
+		button.addEventListener("pointerup", (event) => {
+			if (resizeDrag?.pointerId !== event.pointerId) return;
+			updateDrag(event);
+			finishResize(true);
+		});
+		button.addEventListener("lostpointercapture", (event) => {
+			if (resizeDrag?.pointerId === event.pointerId) finishResize(false);
+		});
+		button.addEventListener("keydown", (event) => {
+			const member = selectedMember();
+			if (!selection || !member || resizeDrag) return;
+			const horizontal = button.dataset.axis === "horizontal";
+			const increase = horizontal ? "ArrowRight" : "ArrowUp";
+			const decrease = horizontal ? "ArrowLeft" : "ArrowDown";
+			if (event.key !== increase && event.key !== decrease) return;
+			event.preventDefault();
+			event.stopPropagation();
+			const delta = (event.key === increase ? 1 : -1) * (member.rotationDeg ? -1 : 1) * (event.shiftKey ? gridIn : 1);
+			const result = reshapeMember(house, selection, resizeWithSnap(house, selection, member, edge, delta, true));
+			if (result.house) updateHouse(result.house);
+			else {
+				message = result.issue;
+				refreshPreview();
+			}
+		});
+	}
 	for (const entry of categories) {
 		const button = document.createElement("button");
 		button.type = "button";
@@ -2078,6 +2347,7 @@
 	canvas.addEventListener("pointermove", (event) => {
 		if (phase !== "editing") return;
 		pointer = pointerIn(event);
+		preciseWall = event.shiftKey;
 		message = void 0;
 		refreshPreview();
 	});
@@ -2088,8 +2358,16 @@
 	canvas.addEventListener("click", (event) => {
 		if (phase !== "editing") return;
 		pointer = pointerIn(event);
-		if (tool === "select") selectObject(objectAt(house, pointer));
-		else commitPreview(previewAt(pointer));
+		preciseWall = event.shiftKey;
+		let hit = objectAt(house, pointer);
+		if (hit && house.finishes[hit]?.part === "asphalt-roof-finish") hit = house.finishes[hit].host;
+		if (tool === "select") {
+			selectObject(hit);
+			return;
+		}
+		const candidate = previewAt(pointer);
+		if (tool === "build" && hit && house.members[hit] && containsPoint(outline(house.members[hit]), pointer, -.25) && (!candidate?.next || isMemberPart(currentPart()) && !candidate.ghost?.joints?.length)) selectObject(hit);
+		else commitPreview(candidate);
 	});
 	function selectionHandle() {
 		const member = selectedMember();
@@ -2111,10 +2389,12 @@
 	};
 	workspace.addEventListener("keydown", (event) => {
 		if (phase !== "editing" || event.target instanceof HTMLElement && event.target.matches("select, input")) return;
+		if (resizeDrag && event.key !== "Escape") return;
 		if (event.key === "Escape") {
 			event.preventDefault();
 			pointer = void 0;
-			selectObject(selection);
+			if (resizeDrag) finishResize(false);
+			else selectObject(selection);
 		} else if (event.key.toLowerCase() === "r") rotate();
 		else if (event.key === "Delete" && selection) {
 			event.preventDefault();
@@ -2125,7 +2405,7 @@
 			event.preventDefault();
 			const [dx, dy] = nudge[event.key];
 			tool = "move";
-			const candidate = previewAt([handle[0] + dx, handle[1] + dy]);
+			const candidate = previewAt([handle[0] + dx, handle[1] + dy], event.shiftKey);
 			tool = "select";
 			commitPreview(candidate);
 		}

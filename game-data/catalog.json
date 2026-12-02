@@ -30,7 +30,7 @@
       "priceUsdPerPlacement": 460,
       "geometry": { "shape": "rectangle", "xMinIn": -6, "widthIn": 156, "heightIn": 8, "depthIn": 96 },
       "weight": {
-        "framing": [{ "stock": "two-by-eight", "count": 7, "lengthIn": 156 }],
+        "framing": [{ "stock": "two-by-eight", "count": 7, "lengthIn": 156, "resizeAxis": "width" }],
         "plywoodThicknessIn": 0.75
       },
       "seats": { "left-bottom": [0, 0], "right-bottom": [144, 0] },
@@ -58,7 +58,7 @@
       "geometry": { "shape": "rectangle", "xMinIn": -1.75, "widthIn": 3.5, "heightIn": 96, "depthIn": 96 },
       "weight": {
         "framing": [
-          { "stock": "two-by-four", "count": 7, "lengthIn": 93 },
+          { "stock": "two-by-four", "count": 7, "lengthIn": 93, "resizeAxis": "height" },
           { "stock": "two-by-four", "count": 2, "lengthIn": 96 }
         ]
       },
@@ -85,7 +85,7 @@
       "color": "#d0ad83",
       "priceUsdPerPlacement": 315,
       "geometry": { "shape": "rectangle", "xMinIn": -6, "widthIn": 156, "heightIn": 5.5, "depthIn": 96 },
-      "weight": { "framing": [{ "stock": "two-by-six", "count": 7, "lengthIn": 156 }] },
+      "weight": { "framing": [{ "stock": "two-by-six", "count": 7, "lengthIn": 156, "resizeAxis": "width" }] },
       "seats": { "left-bottom": [0, 0], "right-bottom": [144, 0] },
       "supports": { "left-top": [0, 5.5], "right-top": [144, 5.5] },
       "loadAxis": "x"
@@ -100,7 +100,7 @@
       "weight": {
         "framing": [
           { "stock": "two-by-six", "count": 14, "lengthFrom": "slope" },
-          { "stock": "two-by-six", "count": 7, "lengthIn": 144 }
+          { "stock": "two-by-six", "count": 7, "lengthIn": 144, "resizeAxis": "width" }
         ]
       },
       "seats": { "left-eave": [0, 0], "right-eave": [144, 0] },

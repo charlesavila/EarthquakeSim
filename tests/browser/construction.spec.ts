@@ -17,6 +17,58 @@ async function build(page: Page, part: string, x: number, y: number) {
   await siteClick(page, x, y);
 }
 
+async function dragArrow(page: Page, label: string, dxIn: number, dyIn: number) {
+  const button = page.getByRole('button', { name: label, exact: true });
+  await expect(button).toBeVisible();
+  const { x, y, width, height } = (await button.boundingBox())!;
+  const site = (await page.locator('#site-canvas').boundingBox())!;
+  const viewport = createViewport(site.width, site.height, rules.editor.playableBoundsFt);
+  const base = viewport.toScreen(0, 0);
+  const offset = viewport.toScreen(dxIn / INCHES_PER_FOOT, dyIn / INCHES_PER_FOOT);
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2 + offset.x - base.x, y + height / 2 + offset.y - base.y, { steps: 8 });
+  await page.mouse.up();
+}
+
+test('resizes the foundation, floor, walls and roof from the local file', async ({ page }) => {
+  await page.route(/^https?:/, (route) => route.abort());
+  await page.goto(new URL('../../index.html', import.meta.url).href);
+  const dimensions = page.locator('#part-dimensions');
+  await build(page, 'Foundation', 72, 0);
+  await siteClick(page, 72, 6);
+  await dragArrow(page, 'Resize right edge', 48, 0);
+  await dragArrow(page, 'Resize foundation thickness', 0, 12);
+  await expect(dimensions).toHaveText('204 in × 24 in × 96 in');
+  await expect(page.locator('#house-cost')).toHaveText('2,353.85 USD');
+
+  await build(page, 'Floor', 72, 24);
+  await siteClick(page, 84, 28);
+  await dragArrow(page, 'Resize right edge', 46, 0);
+  await expect(dimensions).toHaveText('204 in × 8 in × 96 in');
+
+  await build(page, 'Wall', 24, 32);
+  await siteClick(page, 180, 32);
+  await siteClick(page, 24, 60);
+  await dragArrow(page, 'Resize wall height', 0, 24);
+  await expect(dimensions).toHaveText('3.5 in × 120 in × 96 in');
+  await siteClick(page, 180, 60);
+  await dragArrow(page, 'Resize wall height', 0, 24);
+
+  await build(page, 'Roof', 96, 152);
+  await siteClick(page, 96, 172);
+  await dragArrow(page, 'Resize right edge', 12, 0);
+  await dragArrow(page, 'Resize roof rise', 0, 24);
+  await expect(dimensions).toContainText('156 in eave span · 72 in rise');
+  await page.getByRole('button', { name: 'Resize roof rise' }).press('ArrowUp');
+  await expect(dimensions).toContainText('73 in rise');
+
+  await page.getByRole('button', { name: 'Place figure' }).click();
+  await siteClick(page, 96, 70);
+  await page.getByRole('button', { name: 'Start Test' }).click();
+  await expect(page.locator('#run-summary')).toContainText('5 members · 7 joints');
+});
+
 test('walls snap to the foundation sockets and the slab works as the ground floor', async ({ page }) => {
   await page.route(/^https?:/, (route) => route.abort());
   await page.goto(new URL('../../index.html', import.meta.url).href);
@@ -44,7 +96,7 @@ test('builds, decorates and edits a valid house when index.html is opened direct
   await expect(page.locator('#placement-help')).toContainText('anchored floor');
   await build(page, 'Foundation', 73, -3);
   await expect(cost).toHaveText('900 USD');
-  await siteClick(page, 73, 0);
+  await siteClick(page, 168, 0);
   await expect(cost).toHaveText('900 USD');
   await expect(page.locator('#placement-help')).toContainText('overlaps');
   await build(page, 'Floor', 75, 13);

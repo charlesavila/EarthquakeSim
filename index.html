@@ -64,7 +64,8 @@
 
         <details class="editor-help">
           <summary>Construction help</summary>
-          <p>Start at the ground line with a foundation. Aim near the bottom center of wide parts. Click either top socket of the foundation or a floor to place a wall. When walls sit directly on the foundation, the slab serves as the ground floor. Green dots mark joints.</p>
+          <p>Start at the ground line with a foundation. Aim near the bottom center of wide parts. Walls snap to the foundation’s top sockets or anywhere along a floor’s top edge. Green dots mark joints.</p>
+          <p>Select a part and drag its arrows to resize it. Hold Shift to bypass nearby sockets. On a focused resize arrow, use the arrow keys to resize by 1 in.</p>
           <p>Windows and doors overlay the wall face and leave the framing intact. Upright walls connect to other parts. Select an object to move or delete it. Use the arrow keys to move it by one grid step, R to rotate a wall, or Escape to cancel placement.</p>
           <div class="reference-control">
             <label for="reference-house">Reference house</label>
@@ -88,6 +89,11 @@
         </div>
         <div class="scene-frame">
           <canvas id="site-canvas" role="img" tabindex="0" aria-describedby="placement-help" aria-label="A construction grid meets level ground in a grassy field under a blue sky."></canvas>
+          <div id="resize-handles" class="resize-handles" role="group" aria-label="Resize selected part" hidden>
+            <button class="resize-handle" data-edge="left" type="button" hidden></button>
+            <button class="resize-handle" data-edge="right" type="button" hidden></button>
+            <button class="resize-handle" data-edge="top" type="button" hidden></button>
+          </div>
         </div>
         <footer class="scene-footer">
           <span class="ground-key" aria-hidden="true"></span>

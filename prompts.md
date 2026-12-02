@@ -57,3 +57,9 @@
 - Charles reported that walls would not connect to the foundation.
 - Enabled both wall materials at the foundation’s top sockets, made the slab usable as the ground floor when it directly supports the walls, and updated the placement help and offline editor bundle.
 - All executable Stage A through Stage C checks passed. The browser test opened `index.html` from disk, built a house with walls attached directly to the slab, placed the figure inside, and opened the construction review.
+
+## Request for resizable parts and flexible wall placement
+
+- Charles asked for drag arrows to resize foundations, floors, walls, and roofs and to place walls anywhere along a floor.
+- Added resize arrows for horizontal spans and for slab thickness, wall height, and roof rise. Added floor-surface joints and updated geometry, connection validation, material weight, pricing, and the offline bundle.
+- All executable Stage A through Stage C checks passed. The browser test dragged each requested part to a custom size from the local file, snapped the floor to the resized slab, connected walls between the original sockets, and passed construction review after placing the figure.

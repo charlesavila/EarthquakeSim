@@ -1,13 +1,16 @@
 import rules from '../game-data/rules.json';
 import references from '../game-data/reference-designs.json';
-import { categories, connectionPreset, costLabel, isMemberPart, materialName, partDimensions, parts, partsFor, partWeightLbf } from './catalog';
+import { categories, connectionPreset, costLabel, isMemberPart, materialName, partDimensions, partPriceUsd, parts, partsFor, partWeightLbf } from './catalog';
 import type { Category, PartId } from './catalog';
 import { drawHouse } from './editor-drawing';
 import type { Ghost } from './editor-drawing';
-import { changeMemberMaterial, emptyHouse, FIGURE_ID, finishIssue, finishOutline, gridIn, houseCost,
-  incompatibleContact, jointPoint, localToWorld, memberIssue, outline, putMember, removeObject, validateHouse } from './house';
+import { changeMemberMaterial, containsPoint, emptyHouse, FIGURE_ID, finishIssue, finishOutline, gridIn, houseCost,
+  incompatibleContact, jointPoint, localToWorld, memberGeometry, memberIssue, outline, putMember, removeObject,
+  reshapeMember, validateHouse, worldToLocal } from './house';
 import type { House, Issue, Member, Point, Rotation } from './house';
 import { figureAt, finishAt, memberAt, objectAt, placementHandle } from './placement';
+import { resizeHandles, resizeWithSnap } from './resize';
+import type { ResizeEdge } from './resize';
 import type { Phase } from './run-flow';
 import { gridFt, groundFt, mountScene } from './scene';
 import { createViewport, INCHES_PER_FOOT } from './viewport';
@@ -43,6 +46,8 @@ const objectCount = document.getElementById('object-count')!;
 const objectList = document.getElementById('object-list')!;
 const cost = document.getElementById('house-cost')!;
 const referenceSelect = document.querySelector<HTMLSelectElement>('#reference-house')!;
+const resizeGroup = document.getElementById('resize-handles')!;
+const resizeButtons = [...resizeGroup.querySelectorAll<HTMLButtonElement>('button')];
 
 type Tool = 'build' | 'select' | 'move' | 'figure';
 type Preview = { next?: House; issue?: Issue; ghost?: Ghost };
@@ -55,10 +60,13 @@ let tool: Tool = 'build';
 let phase: Phase = 'editing';
 let selection: string | undefined;
 let pointer: Point | undefined;
+let preciseWall = false;
 let preview: Preview | undefined;
 let message: Issue | undefined;
 let buildRotation: Rotation = 0;
 let nextNumber = 1;
+let resizeDrag: { id: string; edge: ResizeEdge; pointerId: number; start: Point; member: Member;
+  draft: Member; result?: ReturnType<typeof reshapeMember> } | undefined;
 
 function currentPart() {
   return material.value as PartId;
@@ -78,8 +86,7 @@ function updateOptions(selectedCategory: Category, preferred?: PartId) {
   if (preferred) material.value = preferred;
 }
 
-function showPart() {
-  const member = selectedMember();
+function showPart(member = selectedMember()) {
   const finish = selection ? house.finishes[selection] : undefined;
   const showFigure = selection === FIGURE_ID || tool === 'figure';
   materialField.hidden = showFigure;
@@ -99,9 +106,11 @@ function showPart() {
   partSwatch.style.setProperty('--part-color', part.color);
   partSwatch.dataset.part = part.category;
   partName.textContent = part.name;
-  partSize.textContent = partDimensions(part);
-  partWeight.textContent = `${number.format(partWeightLbf(id))} lbf`;
-  partPrice.textContent = `${costLabel(part.priceUsdPerPlacement)} per placement`;
+  const geometry = member ? memberGeometry(member) : part.geometry;
+  const quantity = finish?.part === 'asphalt-roof-finish' ? memberGeometry(house.members[finish.host]) : geometry;
+  partSize.textContent = partDimensions({ geometry });
+  partWeight.textContent = `${number.format(partWeightLbf(id, quantity))} lbf`;
+  partPrice.textContent = `${costLabel(partPriceUsd(id, quantity))} per placement`;
   partPosition.hidden = !member && !finish;
   if (member) partPosition.textContent = `${describePosition(member.originIn)}${part.category === 'wall' ? ` · ${member.rotationDeg ?? 0}°` : ''}`;
   if (finish) partPosition.textContent = `Host ${parts[house.members[finish.host].part].name.toLowerCase()}`;
@@ -141,7 +150,7 @@ function memberPreview(id: string, candidate: Member): Preview {
   return { next, ghost: { ...ghost, joints } };
 }
 
-function previewAt(point: Point): Preview | undefined {
+function previewAt(point: Point, precise = preciseWall): Preview | undefined {
   if (tool === 'select') return undefined;
   if (tool === 'figure' || (tool === 'move' && selection === FIGURE_ID)) {
     const figure = figureAt(house, point);
@@ -154,7 +163,7 @@ function previewAt(point: Point): Preview | undefined {
   const part = active?.part ?? currentPart();
   if (isMemberPart(part)) {
     const rotation = moving ? house.members[moving]?.rotationDeg ?? 0 : buildRotation;
-    return memberPreview(id, memberAt(house, id, part, rotation, point));
+    return memberPreview(id, memberAt(house, id, part, rotation, point, moving ? house.members[moving]?.dimensions : undefined, precise));
   }
   const finish = finishAt(house, part, point);
   if (!finish) return { issue: { message: `Choose a ${parts[part].hostCategory} for this finish.` } };
@@ -173,10 +182,12 @@ const toolHints: Record<Tool, string> = {
 function refreshPreview() {
   preview = pointer && phase === 'editing' ? previewAt(pointer) : undefined;
   const hint = tool === 'build' && category === 'wall'
-    ? 'Click an open top socket on a foundation or floor. Escape cancels.' : toolHints[tool];
-  const text = message?.message ?? preview?.issue?.message ?? hint;
+    ? 'Click a foundation socket or anywhere along the top of a floor.'
+    : tool === 'select' && selectedMember() ? 'Drag the arrows to resize the selected part.' : toolHints[tool];
+  const sizeIssue = resizeDrag?.result?.issue;
+  const text = sizeIssue?.message ?? (resizeDrag ? 'Release the arrow to apply. Escape cancels.' : message?.message ?? preview?.issue?.message ?? hint);
   if (placementHelp.textContent !== text) placementHelp.textContent = text;
-  placementHelp.toggleAttribute('data-error', !!preview?.issue || !!message?.objectId);
+  placementHelp.toggleAttribute('data-error', !!sizeIssue || !!preview?.issue || !!message?.objectId);
   refreshScene?.();
 }
 
@@ -268,8 +279,95 @@ function pointerIn(event: PointerEvent | MouseEvent): Point {
 
 const refreshScene = mountScene(canvas, (ctx, viewport) => {
   const project = ([x, y]: Point) => viewport.toScreen(x / INCHES_PER_FOOT, y / INCHES_PER_FOOT);
-  drawHouse(ctx, project, house, selection, phase === 'editing' ? (preview?.issue?.objectId ?? message?.objectId ?? issue?.objectId) : undefined, preview?.ghost);
+  const displayHouse = resizeDrag?.result?.house ?? house;
+  const rejected = resizeDrag?.result?.issue && resizeDrag;
+  const ghost = rejected ? { polygon: outline(rejected.draft), invalid: true } : preview?.ghost;
+  drawHouse(ctx, project, displayHouse, selection, phase === 'editing'
+    ? (rejected?.result?.issue?.objectId ?? preview?.issue?.objectId ?? message?.objectId ?? issue?.objectId) : undefined, ghost);
+  const member = phase === 'editing' && tool === 'select' && selection ? displayHouse.members[selection] : undefined;
+  const handles = member ? resizeHandles(member) : [];
+  resizeGroup.hidden = handles.length === 0;
+  if (resizeGroup.hidden) return;
+  const { width, height } = canvas.getBoundingClientRect();
+  for (const button of resizeButtons) {
+    const handle = handles.find(({ edge }) => edge === button.dataset.edge);
+    button.hidden = !handle;
+    if (!handle) continue;
+    const { x, y } = project(handle.point);
+    button.style.left = `${100 * x / width}%`;
+    button.style.top = `${100 * y / height}%`;
+    button.dataset.axis = handle.horizontal ? 'horizontal' : 'vertical';
+    button.setAttribute('aria-label', handle.label);
+    button.textContent = handle.horizontal ? '↔' : '↕';
+  }
 });
+
+function finishResize(apply: boolean) {
+  const drag = resizeDrag;
+  if (!drag) return;
+  resizeDrag = undefined;
+  if (apply && drag.result?.house) updateHouse(drag.result.house);
+  else {
+    message = apply ? drag.result?.issue : undefined;
+    render();
+  }
+}
+
+for (const button of resizeButtons) {
+  const edge = button.dataset.edge as ResizeEdge;
+  button.addEventListener('pointerdown', (event) => {
+    const member = selectedMember();
+    if (!selection || !member || event.button !== 0 || resizeDrag) return;
+    button.setPointerCapture(event.pointerId);
+    button.focus({ preventScroll: true });
+    resizeDrag = { id: selection, edge, pointerId: event.pointerId, start: worldToLocal(member, pointerIn(event)), member, draft: member };
+    refreshPreview();
+  });
+  const updateDrag = (event: PointerEvent) => {
+    if (!resizeDrag || resizeDrag.pointerId !== event.pointerId) return;
+    const drag = resizeDrag;
+    const local = worldToLocal(drag.member, pointerIn(event));
+    const axis = drag.edge === 'top' ? 1 : 0;
+    const delta = local[axis] - drag.start[axis];
+    if (Math.round(delta) === 0) {
+      drag.draft = drag.member;
+      drag.result = undefined;
+    } else {
+      drag.draft = resizeWithSnap(house, drag.id, drag.member, drag.edge, delta, event.shiftKey);
+      drag.result = reshapeMember(house, drag.id, drag.draft);
+    }
+    showPart(drag.result?.house?.members[drag.id]);
+    cost.textContent = costLabel(houseCost(drag.result?.house ?? house));
+    refreshPreview();
+  };
+  button.addEventListener('pointermove', updateDrag);
+  button.addEventListener('pointerup', (event) => {
+    if (resizeDrag?.pointerId !== event.pointerId) return;
+    updateDrag(event);
+    finishResize(true);
+  });
+  button.addEventListener('lostpointercapture', (event) => {
+    if (resizeDrag?.pointerId === event.pointerId) finishResize(false);
+  });
+  button.addEventListener('keydown', (event) => {
+    const member = selectedMember();
+    if (!selection || !member || resizeDrag) return;
+    const horizontal = button.dataset.axis === 'horizontal';
+    const increase = horizontal ? 'ArrowRight' : 'ArrowUp';
+    const decrease = horizontal ? 'ArrowLeft' : 'ArrowDown';
+    if (event.key !== increase && event.key !== decrease) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const direction = event.key === increase ? 1 : -1;
+    const delta = direction * (member.rotationDeg ? -1 : 1) * (event.shiftKey ? gridIn : 1);
+    const result = reshapeMember(house, selection, resizeWithSnap(house, selection, member, edge, delta, true));
+    if (result.house) updateHouse(result.house);
+    else {
+      message = result.issue;
+      refreshPreview();
+    }
+  });
+}
 
 for (const entry of categories) {
   const button = document.createElement('button');
@@ -319,6 +417,7 @@ deleteButton.addEventListener('click', deleteSelection);
 canvas.addEventListener('pointermove', (event) => {
   if (phase !== 'editing') return;
   pointer = pointerIn(event);
+  preciseWall = event.shiftKey;
   message = undefined;
   refreshPreview();
 });
@@ -329,8 +428,17 @@ canvas.addEventListener('pointerleave', () => {
 canvas.addEventListener('click', (event) => {
   if (phase !== 'editing') return;
   pointer = pointerIn(event);
-  if (tool === 'select') selectObject(objectAt(house, pointer));
-  else commitPreview(previewAt(pointer));
+  preciseWall = event.shiftKey;
+  let hit = objectAt(house, pointer);
+  if (hit && house.finishes[hit]?.part === 'asphalt-roof-finish') hit = house.finishes[hit].host;
+  if (tool === 'select') {
+    selectObject(hit);
+    return;
+  }
+  const candidate = previewAt(pointer);
+  if (tool === 'build' && hit && house.members[hit] && containsPoint(outline(house.members[hit]), pointer, -0.25)
+    && (!candidate?.next || (isMemberPart(currentPart()) && !candidate.ghost?.joints?.length))) selectObject(hit);
+  else commitPreview(candidate);
 });
 
 function selectionHandle(): Point | undefined {
@@ -349,10 +457,12 @@ function selectionHandle(): Point | undefined {
 const nudge: Record<string, Point> = { ArrowLeft: [-gridIn, 0], ArrowRight: [gridIn, 0], ArrowUp: [0, gridIn], ArrowDown: [0, -gridIn] };
 workspace.addEventListener('keydown', (event) => {
   if (phase !== 'editing' || (event.target instanceof HTMLElement && event.target.matches('select, input'))) return;
+  if (resizeDrag && event.key !== 'Escape') return;
   if (event.key === 'Escape') {
     event.preventDefault();
     pointer = undefined;
-    selectObject(selection);
+    if (resizeDrag) finishResize(false);
+    else selectObject(selection);
   } else if (event.key.toLowerCase() === 'r') {
     rotate();
   } else if (event.key === 'Delete' && selection) {
@@ -364,7 +474,7 @@ workspace.addEventListener('keydown', (event) => {
     event.preventDefault();
     const [dx, dy] = nudge[event.key];
     tool = 'move';
-    const candidate = previewAt([handle[0] + dx, handle[1] + dy]);
+    const candidate = previewAt([handle[0] + dx, handle[1] + dy], event.shiftKey);
     tool = 'select';
     commitPreview(candidate);
   }
