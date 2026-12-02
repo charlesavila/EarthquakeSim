@@ -172,7 +172,9 @@ const toolHints: Record<Tool, string> = {
 
 function refreshPreview() {
   preview = pointer && phase === 'editing' ? previewAt(pointer) : undefined;
-  const text = message?.message ?? preview?.issue?.message ?? toolHints[tool];
+  const hint = tool === 'build' && category === 'wall'
+    ? 'Click an open top socket on a foundation or floor. Escape cancels.' : toolHints[tool];
+  const text = message?.message ?? preview?.issue?.message ?? hint;
   if (placementHelp.textContent !== text) placementHelp.textContent = text;
   placementHelp.toggleAttribute('data-error', !!preview?.issue || !!message?.objectId);
   refreshScene?.();

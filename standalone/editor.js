@@ -779,6 +779,14 @@
 				}
 			},
 			{
+				"from": "foundation",
+				"to": "wall",
+				"presetForSeatedMaterial": {
+					"lumber": "lumber-wall-base",
+					"reinforced-concrete": "concrete-wall-base"
+				}
+			},
+			{
 				"from": "floor",
 				"to": "wall",
 				"presetForSeatedMaterial": {
@@ -1244,7 +1252,9 @@
 	}
 	function roomOnFloor(house, id, supported) {
 		const floor = house.members[id];
-		if (!floor || parts[floor.part].category !== "floor" || !supported.has(id)) return void 0;
+		if (!floor || !supported.has(id)) return void 0;
+		const floorCategory = parts[floor.part].category;
+		if (floorCategory !== "floor" && floorCategory !== "foundation") return void 0;
 		const [left, right] = sockets(floor, "supports");
 		const walls = [left, right].map(({ name }) => house.joints.find(({ seat, support }) => sameSocket(support, [id, name]) && parts[house.members[seat[0]].part].category === "wall")?.seat[0]);
 		if (!walls[0] || !walls[1] || walls[0] === walls[1]) return void 0;
@@ -1933,7 +1943,8 @@
 	};
 	function refreshPreview() {
 		preview = pointer && phase === "editing" ? previewAt(pointer) : void 0;
-		const text = message?.message ?? preview?.issue?.message ?? toolHints[tool];
+		const hint = tool === "build" && category === "wall" ? "Click an open top socket on a foundation or floor. Escape cancels." : toolHints[tool];
+		const text = message?.message ?? preview?.issue?.message ?? hint;
 		if (placementHelp.textContent !== text) placementHelp.textContent = text;
 		placementHelp.toggleAttribute("data-error", !!preview?.issue || !!message?.objectId);
 		refreshScene?.();

@@ -262,7 +262,9 @@ export function supportedMembers(house: House) {
 
 export function roomOnFloor(house: House, id: string, supported: Set<string>) {
   const floor = house.members[id];
-  if (!floor || parts[floor.part].category !== 'floor' || !supported.has(id)) return undefined;
+  if (!floor || !supported.has(id)) return undefined;
+  const floorCategory = parts[floor.part].category;
+  if (floorCategory !== 'floor' && floorCategory !== 'foundation') return undefined;
   const [left, right] = sockets(floor, 'supports');
   const walls = [left, right].map(({ name }) => house.joints.find(({ seat, support }) => sameSocket(support, [id, name])
     && parts[house.members[seat[0]].part].category === 'wall')?.seat[0]);

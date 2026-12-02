@@ -46,6 +46,18 @@ describe('construction editor', () => {
     expect(validateHouse(house) === undefined).toBe(entry.expected.canStart);
   });
 
+  it('snaps both wall materials to the foundation and supports a figure on the slab', () => {
+    let house = putMember(emptyHouse(), 'slab', { part: 'concrete-foundation', originIn: [0, 0] });
+    house = putMember(house, 'left', memberAt(house, 'left', 'lumber-wall', 0, [2, 9]));
+    house = putMember(house, 'right', memberAt(house, 'right', 'concrete-wall', 0, [142, 8]));
+    expect(house.joints).toContainEqual({ support: ['slab', 'left-top'], seat: ['left', 'base'], preset: 'lumber-wall-base' });
+    expect(house.joints).toContainEqual({ support: ['slab', 'right-top'], seat: ['right', 'base'], preset: 'concrete-wall-base' });
+    house = putMember(house, 'roof', memberAt(house, 'roof', 'lumber-gable-roof', 0, [73, 109]));
+    house.figure = figureAt(house, [72, 45]);
+    expect(house.figure).toEqual({ floor: 'slab', feetIn: [72, 12] });
+    expect(validateHouse(house)).toBeUndefined();
+  });
+
   it('rejects unusable geometry, overlapping parts, and incompatible socket contacts', () => {
     const house = fixture('stable-anchored');
     const duplicate: Member = { part: 'lumber-wall', originIn: [0, 20] };

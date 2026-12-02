@@ -141,6 +141,7 @@
   "connectionInterfaces": [
     { "from": "ground", "to": "foundation", "presetForSeatedMaterial": { "reinforced-concrete": "ground-anchor" } },
     { "from": "foundation", "to": "floor", "presetForSeatedMaterial": { "lumber": "lumber-bearing", "reinforced-concrete": "concrete-bearing" } },
+    { "from": "foundation", "to": "wall", "presetForSeatedMaterial": { "lumber": "lumber-wall-base", "reinforced-concrete": "concrete-wall-base" } },
     { "from": "floor", "to": "wall", "presetForSeatedMaterial": { "lumber": "lumber-wall-base", "reinforced-concrete": "concrete-wall-base" }, "referenceOverride": "weak-wall-base" },
     { "from": "wall", "to": "floor", "presetForSeatedMaterial": { "lumber": "lumber-bearing", "reinforced-concrete": "concrete-bearing" } },
     { "from": "wall", "to": "ceiling", "presetForSeatedMaterial": { "lumber": "lumber-bearing" } },

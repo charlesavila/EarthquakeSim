@@ -17,6 +17,20 @@ async function build(page: Page, part: string, x: number, y: number) {
   await siteClick(page, x, y);
 }
 
+test('walls snap to the foundation sockets and the slab works as the ground floor', async ({ page }) => {
+  await page.route(/^https?:/, (route) => route.abort());
+  await page.goto(new URL('../../index.html', import.meta.url).href);
+  await build(page, 'Foundation', 72, 0);
+  await build(page, 'Wall', 2, 9);
+  await siteClick(page, 142, 8);
+  await build(page, 'Roof', 73, 109);
+  await page.getByRole('button', { name: 'Place figure' }).click();
+  await siteClick(page, 72, 45);
+  await expect(page.locator('#part-position')).toHaveText('X 72 in · Y 12 in');
+  await page.getByRole('button', { name: 'Start Test' }).click();
+  await expect(page.locator('#run-summary')).toContainText('4 members · 5 joints · 2,100 USD');
+});
+
 test('builds, decorates and edits a valid house when index.html is opened directly', async ({ page }) => {
   await page.route(/^https?:/, (route) => route.abort());
   await page.goto(new URL('../../index.html', import.meta.url).href);

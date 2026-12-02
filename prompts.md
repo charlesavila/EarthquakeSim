@@ -51,3 +51,9 @@
 - Charles asked to build Stage C from the project plan.
 - Added interactive placement, socket snapping, a house and joint model, selected-object editing, hosted finishes, a supported stick figure, material weights and pricing, and construction checks. Added the reference-house loader and a Start Test review for valid houses. Regenerated the editor bundle for opening `index.html` directly.
 - The production build and all executable Stage A through Stage C checks passed. The browser tests built, decorated, and edited a house from the local file, confirmed that unsupported designs stayed blocked, and verified that the review returned to the same editable house.
+
+## Request to connect walls to the foundation
+
+- Charles reported that walls would not connect to the foundation.
+- Enabled both wall materials at the foundation’s top sockets, made the slab usable as the ground floor when it directly supports the walls, and updated the placement help and offline editor bundle.
+- All executable Stage A through Stage C checks passed. The browser test opened `index.html` from disk, built a house with walls attached directly to the slab, placed the figure inside, and opened the construction review.
