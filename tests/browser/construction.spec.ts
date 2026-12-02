@@ -1,0 +1,108 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import rules from '../../game-data/rules.json' with { type: 'json' };
+import { createViewport, INCHES_PER_FOOT } from '../../src/viewport';
+
+test.use({ viewport: { width: 1365, height: 900 } });
+
+async function siteClick(page: Page, xIn: number, yIn: number) {
+  const site = page.locator('#site-canvas');
+  const { width, height } = (await site.boundingBox())!;
+  const viewport = createViewport(width, height, rules.editor.playableBoundsFt);
+  await site.click({ position: viewport.toScreen(xIn / INCHES_PER_FOOT, yIn / INCHES_PER_FOOT) });
+}
+
+async function build(page: Page, part: string, x: number, y: number) {
+  await page.getByRole('button', { name: part, exact: true }).click();
+  await siteClick(page, x, y);
+}
+
+test('builds, decorates and edits a valid house when index.html is opened directly', async ({ page }) => {
+  await page.route(/^https?:/, (route) => route.abort());
+  await page.goto(new URL('../../index.html', import.meta.url).href);
+  const start = page.getByRole('button', { name: 'Start Test' });
+  const cost = page.locator('#house-cost');
+  const guidance = page.locator('#test-help');
+  await expect(start).toBeDisabled();
+  await expect(guidance).toHaveText('Place a foundation to start building.');
+  await page.getByRole('button', { name: 'Place figure' }).click();
+  await siteClick(page, 72, 60);
+  await expect(page.locator('#placement-help')).toContainText('anchored floor');
+  await build(page, 'Foundation', 73, -3);
+  await expect(cost).toHaveText('900 USD');
+  await siteClick(page, 73, 0);
+  await expect(cost).toHaveText('900 USD');
+  await expect(page.locator('#placement-help')).toContainText('overlaps');
+  await build(page, 'Floor', 75, 13);
+  await build(page, 'Wall', 2, 22);
+  await siteClick(page, 145, 23);
+  await build(page, 'Ceiling', 74, 118);
+  await build(page, 'Roof', 73, 121);
+  await expect(cost).toHaveText('2,875 USD');
+  await expect(start).toBeDisabled();
+  await expect(guidance).toContainText('Place the figure');
+  await build(page, 'Window', 0, 74);
+  await build(page, 'Door', 144, 60);
+  await build(page, 'Roof finish', 72, 143);
+  await expect(cost).toHaveText('3,440 USD');
+
+  await page.getByRole('button', { name: 'Place figure' }).click();
+  await siteClick(page, -20, 50);
+  await expect(start).toBeDisabled();
+  await siteClick(page, 72, 54);
+  await expect(start).toBeEnabled();
+  await expect(page.locator('#part-position')).toHaveText('X 72 in · Y 20 in');
+  await page.locator('#site-canvas').press('ArrowRight');
+  await expect(page.locator('#part-position')).toHaveText('X 84 in · Y 20 in');
+
+  await page.locator('.object-panel summary').click();
+  await page.getByRole('button', { name: /Dimensioned lumber wall · X 0 in/ }).click();
+  await page.getByLabel('Material', { exact: true }).selectOption({ label: 'Reinforced concrete' });
+  await expect(cost).toHaveText('3,740 USD');
+  await expect(page.locator('#part-weight')).toHaveText('4,800 lbf');
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
+  await siteClick(page, -12, 24);
+  await expect(guidance).toContainText('reinforced concrete wall');
+  await expect(start).toBeDisabled();
+  await page.locator('#site-canvas').press('ArrowRight');
+  await expect(start).toBeEnabled();
+
+  await page.getByRole('button', { name: /Glass window · X/ }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(cost).toHaveText('3,610 USD');
+  await start.click();
+  await expect(page.getByRole('heading', { name: 'House ready for testing' })).toBeVisible();
+  await expect(page.locator('#run-summary')).toContainText('6 members · 9 joints');
+  await page.getByRole('button', { name: 'Edit House' }).click();
+  await expect(cost).toHaveText('3,610 USD');
+  await expect(start).toBeEnabled();
+});
+
+test('blocks unsupported reference houses, shows the blocking object, and supports draft rotation and cancellation', async ({ page }) => {
+  await page.goto('/');
+  const start = page.getByRole('button', { name: 'Start Test' });
+  await page.getByText('Construction help').click();
+  await page.getByLabel('Reference house').selectOption('unsupported');
+  await page.getByRole('button', { name: 'Load', exact: true }).click();
+  await expect(start).toBeDisabled();
+  await expect(page.locator('#test-help')).toContainText('anchored to the ground');
+  await expect(page.locator('#object-list [data-problem]')).toContainText('Reinforced concrete foundation');
+  await page.getByLabel('Reference house').selectOption('weak-connections');
+  await page.getByRole('button', { name: 'Load', exact: true }).click();
+  await expect(start).toBeEnabled();
+  await build(page, 'Roof', 264, 240);
+  await expect(start).toBeDisabled();
+  await expect(page.locator('#test-help')).toContainText('lumber gable roof');
+  await page.locator('#site-canvas').press('Escape');
+  await siteClick(page, 264, 247);
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(start).toBeEnabled();
+
+  await page.getByRole('button', { name: 'Wall', exact: true }).click();
+  await page.getByRole('button', { name: 'Rotate wall' }).click();
+  await siteClick(page, 324, 72);
+  await page.locator('#site-canvas').press('Escape');
+  await siteClick(page, 276, 72);
+  await expect(page.locator('#part-position')).toHaveText('X 324 in · Y 72 in · 90°');
+  await expect(start).toBeDisabled();
+});

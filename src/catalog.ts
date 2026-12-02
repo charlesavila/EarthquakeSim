@@ -1,7 +1,24 @@
 import catalog from '../game-data/catalog.json';
+import { INCHES_PER_FOOT } from './viewport';
 
-type PartId = keyof typeof catalog.parts;
+export const { parts } = catalog;
+export type PartId = keyof typeof parts;
 type Part = (typeof catalog.parts)[PartId];
+export type MemberPartId = { [Id in PartId]: 'seats' extends keyof (typeof parts)[Id] ? Id : never }[PartId];
+export type FinishPartId = Exclude<PartId, MemberPartId>;
+
+export function isMemberPart(id: PartId): id is MemberPartId {
+  return 'seats' in parts[id];
+}
+
+export function connectionPreset(from: string, seated: MemberPartId, override?: string) {
+  const part = parts[seated];
+  const match = catalog.connectionInterfaces.find((pair) => pair.from === from && pair.to === part.category);
+  if (!match) return undefined;
+  if (override && match.referenceOverride === override) return override;
+  const presets: Readonly<Record<string, string | undefined>> = match.presetForSeatedMaterial;
+  return presets[part.material];
+}
 
 const materialNames: Record<string, string> = {
   'reinforced-concrete': 'Reinforced concrete',
@@ -45,4 +62,30 @@ export function partDimensions({ geometry }: Part) {
 
 export function costLabel(usd: number) {
   return `${usd.toLocaleString('en-US', { maximumFractionDigits: 2 })} USD`;
+}
+
+export function partWeightLbf(id: PartId) {
+  const { geometry, weight } = parts[id];
+  const densities = catalog.weightDensityLbfPerFt3;
+  const inchesPerCubicFoot = INCHES_PER_FOOT ** 3;
+  const roof = parts['lumber-gable-roof'].geometry;
+  const roofSlopeIn = Math.hypot(roof.widthIn / 2, roof.riseIn);
+  if ('fixedLbf' in weight) return weight.fixedLbf;
+  if ('hostSurfaceLbfPerFt2' in weight) {
+    const areaFt2 = 2 * roofSlopeIn * roof.depthIn / INCHES_PER_FOOT ** 2;
+    return areaFt2 * weight.hostSurfaceLbfPerFt2;
+  }
+  if ('solidMaterial' in weight && 'xMinIn' in geometry) {
+    return geometry.widthIn * geometry.heightIn * geometry.depthIn / inchesPerCubicFoot
+      * densities[weight.solidMaterial as keyof typeof densities];
+  }
+  if (!('framing' in weight)) throw new Error(`Missing weight definition for ${id}`);
+  const framingIn3 = weight.framing.reduce((total, board) => {
+    const [thickness, depth] = catalog.lumberStock[board.stock as keyof typeof catalog.lumberStock].actualIn;
+    const length = 'lengthFrom' in board ? roofSlopeIn : board.lengthIn;
+    return total + board.count * thickness * depth * length;
+  }, 0);
+  const plywoodIn3 = 'plywoodThicknessIn' in weight && 'depthIn' in geometry
+    ? geometry.widthIn * geometry.depthIn * weight.plywoodThicknessIn : 0;
+  return (framingIn3 * densities.softwood + plywoodIn3 * densities.plywood) / inchesPerCubicFoot;
 }

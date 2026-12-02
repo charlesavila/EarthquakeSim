@@ -45,3 +45,9 @@
 - Charles reported that opening `index.html` in Chrome showed unformatted text and empty editor controls.
 - Made the page load a browser-ready editor bundle when opened from disk and linked the stylesheet and favicon by relative path. The normal build regenerates the bundle. Added a regression test and documented direct file opening.
 - Reproduced the original failure in the installed Chrome. Verified that the same file renders the scene and runs the part, material, and difficulty controls with networking disabled. The build and all executable Stage A and Stage B checks passed.
+
+## Request to build Stage C
+
+- Charles asked to build Stage C from the project plan.
+- Added interactive placement, socket snapping, a house and joint model, selected-object editing, hosted finishes, a supported stick figure, material weights and pricing, and construction checks. Added the reference-house loader and a Start Test review for valid houses. Regenerated the editor bundle for opening `index.html` directly.
+- The production build and all executable Stage A through Stage C checks passed. The browser tests built, decorated, and edited a house from the local file, confirmed that unsupported designs stayed blocked, and verified that the review returned to the same editable house.

@@ -139,7 +139,8 @@ function drawScene(context: CanvasRenderingContext2D, width: number, height: num
   context.fillRect(upperLeft.x, ground - 1, lowerRight.x - upperLeft.x, 2);
 }
 
-export function mountScene(canvas: HTMLCanvasElement) {
+export function mountScene(canvas: HTMLCanvasElement, drawOverlay: (context: CanvasRenderingContext2D,
+  viewport: ReturnType<typeof createViewport>) => void) {
   const context = canvas.getContext('2d');
   if (!context) return;
   const drawingContext = context;
@@ -148,10 +149,23 @@ export function mountScene(canvas: HTMLCanvasElement) {
     const { width, height } = canvas.getBoundingClientRect();
     if (width === 0 || height === 0) return;
     const ratio = window.devicePixelRatio;
-    canvas.width = Math.max(1, Math.round(width * ratio));
-    canvas.height = Math.max(1, Math.round(height * ratio));
+    const pixelWidth = Math.max(1, Math.round(width * ratio));
+    const pixelHeight = Math.max(1, Math.round(height * ratio));
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     drawingContext.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
     drawScene(drawingContext, width, height);
+    drawOverlay(drawingContext, createViewport(width, height, playableBoundsFt));
+  }
+
+  let pending = false;
+  function refresh() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      redraw();
+    });
   }
 
   function watchDisplayScale() {
@@ -161,7 +175,8 @@ export function mountScene(canvas: HTMLCanvasElement) {
     }, { once: true });
   }
 
-  new ResizeObserver(redraw).observe(canvas);
+  new ResizeObserver(refresh).observe(canvas);
   watchDisplayScale();
   redraw();
+  return refresh;
 }

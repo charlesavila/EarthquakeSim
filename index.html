@@ -23,7 +23,7 @@
       <aside id="editor" class="editor card" aria-labelledby="editor-title">
         <div class="editor-heading">
           <h2 id="editor-title" tabindex="-1">Build your house</h2>
-          <p>Choose a part and a material to see its dimensions and price.</p>
+          <p>Choose a part and material, then place it on the site.</p>
         </div>
 
         <fieldset class="parts-field">
@@ -31,7 +31,7 @@
           <div id="part-categories" class="part-categories"></div>
         </fieldset>
 
-        <div class="material-field">
+        <div id="material-field" class="material-field">
           <label for="material">Material</label>
           <select id="material"></select>
         </div>
@@ -41,9 +41,16 @@
           <div>
             <h3 id="part-name"></h3>
             <p id="part-dimensions"></p>
+            <p id="part-weight"></p>
             <p id="part-price" class="part-price"></p>
+            <p id="part-position" hidden></p>
           </div>
         </section>
+
+        <details class="object-panel">
+          <summary>Placed objects <span id="object-count"></span></summary>
+          <div id="object-list" class="object-list"></div>
+        </details>
 
         <div class="test-settings">
           <label for="magnitude">Earthquake difficulty (magnitude)</label>
@@ -52,12 +59,18 @@
 
         <div class="test-actions">
           <button id="start-test" class="primary-button" type="button" aria-describedby="test-help" disabled>Start Test</button>
-          <p id="test-help" aria-live="polite">Testing unlocks after house placement is available.</p>
+          <p id="test-help" aria-live="polite">Place a foundation to start building.</p>
         </div>
 
         <details class="editor-help">
           <summary>Construction help</summary>
-          <p>Start at the ground line with a foundation. Windows and doors attach to walls and leave the framing intact. Difficulty sets how hard the ground shakes in the game.</p>
+          <p>Start at the ground line with a foundation. Click near the bottom center of a wide part or the base of a wall. Green dots mark joints.</p>
+          <p>Windows and doors overlay the wall face and leave the framing intact. Upright walls connect to other parts. Select an object to move or delete it. Use the arrow keys to move it by one grid step, R to rotate a wall, or Escape to cancel placement.</p>
+          <div class="reference-control">
+            <label for="reference-house">Reference house</label>
+            <div><select id="reference-house"></select><button id="load-reference" type="button">Load</button></div>
+            <p>Loading replaces the current design.</p>
+          </div>
         </details>
       </aside>
 
@@ -66,17 +79,27 @@
           <h2 id="scene-title">Construction site</h2>
           <span class="grid-label"><span class="grid-icon" aria-hidden="true"></span> Grid <strong id="grid-spacing"></strong></span>
         </header>
+        <div class="scene-tools" role="group" aria-label="Construction tools">
+          <button id="select-tool" type="button" aria-pressed="false">Select</button>
+          <button id="move-tool" type="button" aria-pressed="false" disabled>Move</button>
+          <button id="rotate-tool" type="button" disabled>Rotate wall</button>
+          <button id="delete-tool" type="button" disabled>Delete</button>
+          <button id="figure-tool" type="button" aria-pressed="false">Place figure</button>
+        </div>
         <div class="scene-frame">
-          <canvas id="site-canvas" role="img" aria-label="A construction grid meets level ground in a grassy field under a blue sky."></canvas>
+          <canvas id="site-canvas" role="img" tabindex="0" aria-describedby="placement-help" aria-label="A construction grid meets level ground in a grassy field under a blue sky."></canvas>
         </div>
         <footer class="scene-footer">
           <span class="ground-key" aria-hidden="true"></span>
           <span>Ground elevation <strong id="ground-elevation"></strong></span>
+          <span class="joint-key" aria-hidden="true"></span><span>Connected joint</span>
+          <p id="placement-help" aria-live="polite"></p>
         </footer>
       </section>
 
       <section id="run-panel" class="run-panel card" aria-labelledby="run-title" hidden>
         <h2 id="run-title" tabindex="-1"></h2>
+        <p id="run-summary"></p>
         <button id="edit-house" class="primary-button" type="button" hidden>Edit House</button>
       </section>
     </main>

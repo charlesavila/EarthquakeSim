@@ -106,9 +106,11 @@ Run `npm test` for the viewport and state checks. Install Chromium for Playwrigh
 
 ### How we will test it
 
-Build a foundation, walls, floor/ceiling, and roof. Add a window and door, change a material, move a wall, and delete a finish. Check snapping and cost after each action. Place the figure inside, then try placing it outside or without a floor.
+Open `index.html` and place a foundation on the ground line. Add a floor on the foundation, a wall at each end of the floor, a ceiling across both wall heads, and a roof on the ceiling. Click near the bottom center of wide parts and near the base of each wall. The green dots should show 9 joints when the house is complete. With the catalog's lumber options above the concrete foundation, the house should cost 2,875 USD.
 
-Try starting with an empty scene, a floating roof, visually crossing but unconnected members, and a missing figure. Each invalid design should explain what needs fixing. Restore the valid design and confirm that testing becomes available.
+Add a window, a door, and a roof finish. The total should be 3,440 USD. Select a placed wall and change its material to reinforced concrete. The wall should weigh 4,800 lbf and the total should increase by 300 USD. Move that wall off its socket and back. Verify that its finishes follow it, Start Test identifies the disconnected wall, and reconnecting the wall restores eligibility. Delete a finish to verify that its charge is removed once.
+
+Choose **Place figure** and click inside the house to snap its feet to the floor. An empty site, a disconnected roof, a crossing draft, or a missing or unsupported figure blocks **Start Test**. Use **Construction help** to load any reference house and compare its cost and eligibility with the material library. For an eligible design, **Start Test** opens a construction review and **Edit House** returns to the design. Simulation is implemented in the subsequent stages.
 
 **Complete when:** we can construct and edit the reference houses, costs match the catalog, and invalid designs cannot start a scored test.
 

@@ -91,6 +91,443 @@
 			"costUsdPerPenaltyPoint": 100
 		}
 	};
+	var reference_designs_default = {
+		designs: {
+			"stable-anchored": {
+				"magnitude": 9,
+				"members": {
+					"foundation": {
+						"part": "concrete-foundation",
+						"originIn": [0, 0]
+					},
+					"floor": {
+						"part": "lumber-floor",
+						"originIn": [0, 12]
+					},
+					"left-wall": {
+						"part": "lumber-wall",
+						"originIn": [0, 20]
+					},
+					"right-wall": {
+						"part": "lumber-wall",
+						"originIn": [144, 20]
+					},
+					"ceiling": {
+						"part": "lumber-ceiling",
+						"originIn": [0, 116]
+					},
+					"roof": {
+						"part": "lumber-gable-roof",
+						"originIn": [0, 121.5]
+					}
+				},
+				"joints": [
+					{
+						"support": ["ground"],
+						"seat": ["foundation", "ground-center"]
+					},
+					{
+						"support": ["foundation", "left-top"],
+						"seat": ["floor", "left-bottom"]
+					},
+					{
+						"support": ["foundation", "right-top"],
+						"seat": ["floor", "right-bottom"]
+					},
+					{
+						"support": ["floor", "left-top"],
+						"seat": ["left-wall", "base"]
+					},
+					{
+						"support": ["floor", "right-top"],
+						"seat": ["right-wall", "base"]
+					},
+					{
+						"support": ["left-wall", "head"],
+						"seat": ["ceiling", "left-bottom"]
+					},
+					{
+						"support": ["right-wall", "head"],
+						"seat": ["ceiling", "right-bottom"]
+					},
+					{
+						"support": ["ceiling", "left-top"],
+						"seat": ["roof", "left-eave"]
+					},
+					{
+						"support": ["ceiling", "right-top"],
+						"seat": ["roof", "right-eave"]
+					}
+				],
+				"finishes": {},
+				"figure": {
+					"floor": "floor",
+					"feetIn": [72, 20]
+				},
+				"expected": {
+					"memberCount": 6,
+					"finishCount": 0,
+					"anchoredMemberCount": 6,
+					"costUsd": 2875,
+					"assemblyWeightLbf": 16807.17,
+					"canStart": true
+				}
+			},
+			"weak-connections": {
+				"magnitude": 9,
+				"members": {
+					"foundation": {
+						"part": "concrete-foundation",
+						"originIn": [0, 0]
+					},
+					"floor": {
+						"part": "lumber-floor",
+						"originIn": [0, 12]
+					},
+					"left-wall": {
+						"part": "lumber-wall",
+						"originIn": [0, 20]
+					},
+					"right-wall": {
+						"part": "lumber-wall",
+						"originIn": [144, 20]
+					},
+					"ceiling": {
+						"part": "lumber-ceiling",
+						"originIn": [0, 116]
+					},
+					"roof": {
+						"part": "lumber-gable-roof",
+						"originIn": [0, 121.5]
+					}
+				},
+				"joints": [
+					{
+						"support": ["ground"],
+						"seat": ["foundation", "ground-center"]
+					},
+					{
+						"support": ["foundation", "left-top"],
+						"seat": ["floor", "left-bottom"]
+					},
+					{
+						"support": ["foundation", "right-top"],
+						"seat": ["floor", "right-bottom"]
+					},
+					{
+						"support": ["floor", "left-top"],
+						"seat": ["left-wall", "base"],
+						"preset": "weak-wall-base"
+					},
+					{
+						"support": ["floor", "right-top"],
+						"seat": ["right-wall", "base"],
+						"preset": "weak-wall-base"
+					},
+					{
+						"support": ["left-wall", "head"],
+						"seat": ["ceiling", "left-bottom"]
+					},
+					{
+						"support": ["right-wall", "head"],
+						"seat": ["ceiling", "right-bottom"]
+					},
+					{
+						"support": ["ceiling", "left-top"],
+						"seat": ["roof", "left-eave"]
+					},
+					{
+						"support": ["ceiling", "right-top"],
+						"seat": ["roof", "right-eave"]
+					}
+				],
+				"finishes": {},
+				"figure": {
+					"floor": "floor",
+					"feetIn": [72, 20]
+				},
+				"expected": {
+					"memberCount": 6,
+					"finishCount": 0,
+					"anchoredMemberCount": 6,
+					"costUsd": 2875,
+					"assemblyWeightLbf": 16807.17,
+					"canStart": true
+				}
+			},
+			"unsupported": {
+				"magnitude": 9,
+				"members": {
+					"foundation": {
+						"part": "concrete-foundation",
+						"originIn": [0, 24]
+					},
+					"floor": {
+						"part": "lumber-floor",
+						"originIn": [0, 36]
+					},
+					"left-wall": {
+						"part": "lumber-wall",
+						"originIn": [0, 44]
+					},
+					"right-wall": {
+						"part": "lumber-wall",
+						"originIn": [144, 44]
+					},
+					"ceiling": {
+						"part": "lumber-ceiling",
+						"originIn": [0, 140]
+					},
+					"roof": {
+						"part": "lumber-gable-roof",
+						"originIn": [0, 145.5]
+					}
+				},
+				"joints": [
+					{
+						"support": ["foundation", "left-top"],
+						"seat": ["floor", "left-bottom"]
+					},
+					{
+						"support": ["foundation", "right-top"],
+						"seat": ["floor", "right-bottom"]
+					},
+					{
+						"support": ["floor", "left-top"],
+						"seat": ["left-wall", "base"]
+					},
+					{
+						"support": ["floor", "right-top"],
+						"seat": ["right-wall", "base"]
+					},
+					{
+						"support": ["left-wall", "head"],
+						"seat": ["ceiling", "left-bottom"]
+					},
+					{
+						"support": ["right-wall", "head"],
+						"seat": ["ceiling", "right-bottom"]
+					},
+					{
+						"support": ["ceiling", "left-top"],
+						"seat": ["roof", "left-eave"]
+					},
+					{
+						"support": ["ceiling", "right-top"],
+						"seat": ["roof", "right-eave"]
+					}
+				],
+				"finishes": {},
+				"figure": {
+					"floor": "floor",
+					"feetIn": [72, 44]
+				},
+				"expected": {
+					"memberCount": 6,
+					"finishCount": 0,
+					"anchoredMemberCount": 0,
+					"costUsd": 2875,
+					"assemblyWeightLbf": 16807.17,
+					"canStart": false
+				}
+			},
+			"decorated": {
+				"magnitude": 9,
+				"members": {
+					"foundation": {
+						"part": "concrete-foundation",
+						"originIn": [0, 0]
+					},
+					"floor": {
+						"part": "lumber-floor",
+						"originIn": [0, 12]
+					},
+					"left-wall": {
+						"part": "lumber-wall",
+						"originIn": [0, 20]
+					},
+					"right-wall": {
+						"part": "lumber-wall",
+						"originIn": [144, 20]
+					},
+					"ceiling": {
+						"part": "lumber-ceiling",
+						"originIn": [0, 116]
+					},
+					"roof": {
+						"part": "lumber-gable-roof",
+						"originIn": [0, 121.5]
+					}
+				},
+				"joints": [
+					{
+						"support": ["ground"],
+						"seat": ["foundation", "ground-center"]
+					},
+					{
+						"support": ["foundation", "left-top"],
+						"seat": ["floor", "left-bottom"]
+					},
+					{
+						"support": ["foundation", "right-top"],
+						"seat": ["floor", "right-bottom"]
+					},
+					{
+						"support": ["floor", "left-top"],
+						"seat": ["left-wall", "base"]
+					},
+					{
+						"support": ["floor", "right-top"],
+						"seat": ["right-wall", "base"]
+					},
+					{
+						"support": ["left-wall", "head"],
+						"seat": ["ceiling", "left-bottom"]
+					},
+					{
+						"support": ["right-wall", "head"],
+						"seat": ["ceiling", "right-bottom"]
+					},
+					{
+						"support": ["ceiling", "left-top"],
+						"seat": ["roof", "left-eave"]
+					},
+					{
+						"support": ["ceiling", "right-top"],
+						"seat": ["roof", "right-eave"]
+					}
+				],
+				"finishes": {
+					"window": {
+						"part": "glass-window",
+						"host": "left-wall",
+						"wallFaceOriginIn": [30, 36]
+					},
+					"door": {
+						"part": "wood-door",
+						"host": "right-wall",
+						"wallFaceOriginIn": [30, 0]
+					},
+					"shingles": {
+						"part": "asphalt-roof-finish",
+						"host": "roof"
+					}
+				},
+				"figure": {
+					"floor": "floor",
+					"feetIn": [72, 20]
+				},
+				"expected": {
+					"memberCount": 6,
+					"finishCount": 3,
+					"anchoredMemberCount": 6,
+					"costUsd": 3440,
+					"assemblyWeightLbf": 17210.61,
+					"canStart": true
+				}
+			},
+			"vulnerable-roof": {
+				"magnitude": 9,
+				"members": {
+					"foundation": {
+						"part": "concrete-foundation",
+						"originIn": [0, 0]
+					},
+					"floor": {
+						"part": "lumber-floor",
+						"originIn": [0, 12]
+					},
+					"left-wall": {
+						"part": "lumber-wall",
+						"originIn": [0, 20]
+					},
+					"right-wall": {
+						"part": "lumber-wall",
+						"originIn": [144, 20]
+					},
+					"roof": {
+						"part": "lumber-gable-roof",
+						"originIn": [0, 116]
+					}
+				},
+				"joints": [
+					{
+						"support": ["ground"],
+						"seat": ["foundation", "ground-center"]
+					},
+					{
+						"support": ["foundation", "left-top"],
+						"seat": ["floor", "left-bottom"]
+					},
+					{
+						"support": ["foundation", "right-top"],
+						"seat": ["floor", "right-bottom"]
+					},
+					{
+						"support": ["floor", "left-top"],
+						"seat": ["left-wall", "base"]
+					},
+					{
+						"support": ["floor", "right-top"],
+						"seat": ["right-wall", "base"]
+					},
+					{
+						"support": ["left-wall", "head"],
+						"seat": ["roof", "left-eave"],
+						"preset": "weak-roof-tie"
+					},
+					{
+						"support": ["right-wall", "head"],
+						"seat": ["roof", "right-eave"],
+						"preset": "weak-roof-tie"
+					}
+				],
+				"finishes": {},
+				"figure": {
+					"floor": "floor",
+					"feetIn": [72, 20]
+				},
+				"expected": {
+					"memberCount": 5,
+					"finishCount": 0,
+					"anchoredMemberCount": 5,
+					"costUsd": 2560,
+					"assemblyWeightLbf": 16624.69,
+					"canStart": true
+				}
+			}
+		},
+		scoringExamples: [
+			{
+				"intactMembers": 10,
+				"eligibleFinishes": 4,
+				"originalCostUsd": 2e3,
+				"magnitude": 6,
+				"expectedPoints": 600
+			},
+			{
+				"intactMembers": 10,
+				"eligibleFinishes": 4,
+				"originalCostUsd": 3e3,
+				"magnitude": 6,
+				"expectedPoints": 540
+			},
+			{
+				"intactMembers": 8,
+				"eligibleFinishes": 4,
+				"originalCostUsd": 2e3,
+				"magnitude": 6,
+				"expectedPoints": 480
+			},
+			{
+				"intactMembers": 0,
+				"eligibleFinishes": 0,
+				"originalCostUsd": 137.5,
+				"magnitude": 4,
+				"expectedPoints": -6
+			}
+		]
+	};
 	var catalog_default = {
 		weightDensityLbfPerFt3: {
 			"softwood": 35,
@@ -435,7 +872,41 @@
 			}
 		}
 	};
+	// src/viewport.ts
+	function createViewport(width, height, bounds) {
+		const inset = Math.min(24, width * .05, height * .05);
+		const worldWidth = bounds.maxX - bounds.minX;
+		const worldHeight = bounds.maxY - bounds.minY;
+		const scale = Math.min((width - 2 * inset) / worldWidth, (height - 2 * inset) / worldHeight);
+		const left = (width - scale * worldWidth) / 2;
+		const top = (height - scale * worldHeight) / 2;
+		return {
+			toScreen(xFt, yFt) {
+				return {
+					x: left + (xFt - bounds.minX) * scale,
+					y: top + (bounds.maxY - yFt) * scale
+				};
+			},
+			toWorld(x, y) {
+				return {
+					x: bounds.minX + (x - left) / scale,
+					y: bounds.maxY - (y - top) / scale
+				};
+			}
+		};
+	}
 	// src/catalog.ts
+	var { parts } = catalog_default;
+	function isMemberPart(id) {
+		return "seats" in parts[id];
+	}
+	function connectionPreset(from, seated, override) {
+		const part = parts[seated];
+		const match = catalog_default.connectionInterfaces.find((pair) => pair.from === from && pair.to === part.category);
+		if (!match) return void 0;
+		if (override && match.referenceOverride === override) return override;
+		return match.presetForSeatedMaterial[part.material];
+	}
 	var materialNames = {
 		"reinforced-concrete": "Reinforced concrete",
 		lumber: "Dimensioned lumber",
@@ -494,46 +965,591 @@
 	function costLabel(usd) {
 		return `${usd.toLocaleString("en-US", { maximumFractionDigits: 2 })} USD`;
 	}
-	// src/run-flow.ts
-	function createRunFlow(showPhase) {
-		let phase = "editing";
-		function changePhase(next) {
-			phase = next;
-			showPhase(phase);
-		}
+	function partWeightLbf(id) {
+		const { geometry, weight } = parts[id];
+		const densities = catalog_default.weightDensityLbfPerFt3;
+		const inchesPerCubicFoot = 1728;
+		const roof = parts["lumber-gable-roof"].geometry;
+		const roofSlopeIn = Math.hypot(roof.widthIn / 2, roof.riseIn);
+		if ("fixedLbf" in weight) return weight.fixedLbf;
+		if ("hostSurfaceLbfPerFt2" in weight) return 2 * roofSlopeIn * roof.depthIn / 144 * weight.hostSurfaceLbfPerFt2;
+		if ("solidMaterial" in weight && "xMinIn" in geometry) return geometry.widthIn * geometry.heightIn * geometry.depthIn / inchesPerCubicFoot * densities[weight.solidMaterial];
+		if (!("framing" in weight)) throw new Error(`Missing weight definition for ${id}`);
+		const framingIn3 = weight.framing.reduce((total, board) => {
+			const [thickness, depth] = catalog_default.lumberStock[board.stock].actualIn;
+			const length = "lengthFrom" in board ? roofSlopeIn : board.lengthIn;
+			return total + board.count * thickness * depth * length;
+		}, 0);
+		const plywoodIn3 = "plywoodThicknessIn" in weight && "depthIn" in geometry ? geometry.widthIn * geometry.depthIn * weight.plywoodThicknessIn : 0;
+		return (framingIn3 * densities.softwood + plywoodIn3 * densities.plywood) / inchesPerCubicFoot;
+	}
+	// src/house.ts
+	var groundIn = rules_default.editor.groundYIn;
+	var gridIn = rules_default.editor.gridSpacingIn;
+	var FIGURE_ID = "figure";
+	var bounds = rules_default.editor.playableBoundsFt;
+	var epsilon = 1e-6;
+	function emptyHouse() {
 		return {
-			async start(runner) {
-				if (phase !== "editing" || runner === null) return;
-				changePhase("preparing");
-				try {
-					await runner.prepare();
-					changePhase("simulating");
-					await runner.simulate();
-					changePhase("results");
-				} catch (error) {
-					changePhase("editing");
-					throw error;
-				}
-			},
-			edit() {
-				if (phase === "results") changePhase("editing");
-			}
+			members: {},
+			finishes: {},
+			joints: [],
+			figure: null
 		};
 	}
-	// src/viewport.ts
-	function createViewport(width, height, bounds) {
-		const inset = Math.min(24, width * .05, height * .05);
-		const worldWidth = bounds.maxX - bounds.minX;
-		const worldHeight = bounds.maxY - bounds.minY;
-		const scale = Math.min((width - 2 * inset) / worldWidth, (height - 2 * inset) / worldHeight);
-		const left = (width - scale * worldWidth) / 2;
-		const top = (height - scale * worldHeight) / 2;
-		return { toScreen(xFt, yFt) {
-			return {
-				x: left + (xFt - bounds.minX) * scale,
-				y: top + (bounds.maxY - yFt) * scale
+	function localToWorld(member, [x, y]) {
+		const [ox, oy] = member.originIn;
+		return member.rotationDeg === 90 ? [ox - y, oy + x] : [ox + x, oy + y];
+	}
+	function worldToLocal(member, [x, y]) {
+		const [ox, oy] = member.originIn;
+		return member.rotationDeg === 90 ? [y - oy, ox - x] : [x - ox, y - oy];
+	}
+	function rectangle(x, y, width, height) {
+		return [
+			[x, y],
+			[x + width, y],
+			[x + width, y + height],
+			[x, y + height]
+		];
+	}
+	function outline(member) {
+		const geometry = parts[member.part].geometry;
+		return ("riseIn" in geometry ? [
+			[0, 0],
+			[geometry.widthIn, 0],
+			[geometry.widthIn / 2, geometry.riseIn]
+		] : rectangle(geometry.xMinIn, 0, geometry.widthIn, geometry.heightIn)).map((point) => localToWorld(member, point));
+	}
+	function finishOutline(house, finish) {
+		const host = house.members[finish.host];
+		const geometry = parts[finish.part].geometry;
+		if (!("heightIn" in geometry) || !finish.wallFaceOriginIn) return outline(host);
+		const [u, y] = finish.wallFaceOriginIn;
+		return rectangle(u - parts[host.part].geometry.depthIn / 2, y, geometry.widthIn, geometry.heightIn).map((point) => localToWorld(host, point));
+	}
+	function containsPoint(polygon, point, tolerance = 0) {
+		return polygon.every(([x, y], index) => {
+			const [nextX, nextY] = polygon[(index + 1) % polygon.length];
+			const dx = nextX - x;
+			const dy = nextY - y;
+			return dx * (point[1] - y) - dy * (point[0] - x) >= -tolerance * Math.hypot(dx, dy);
+		});
+	}
+	function overlaps(first, second) {
+		return [first, second].every((polygon) => polygon.every(([x, y], index) => {
+			const [nextX, nextY] = polygon[(index + 1) % polygon.length];
+			const project = ([px, py]) => (y - nextY) * px + (nextX - x) * py;
+			const a = first.map(project);
+			const b = second.map(project);
+			return Math.min(Math.max(...a), Math.max(...b)) - Math.max(Math.min(...a), Math.min(...b)) > epsilon;
+		}));
+	}
+	function memberIssue(house, id, member) {
+		const pointList = outline(member);
+		if (pointList.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) return {
+			objectId: id,
+			message: "The part must have finite coordinates."
+		};
+		if (pointList.some(([, y]) => y < groundIn - epsilon)) return {
+			objectId: id,
+			message: "Keep the entire part above the ground line."
+		};
+		if (pointList.some(([x, y]) => x < bounds.minX * 12 - epsilon || x > bounds.maxX * 12 + epsilon || y > bounds.maxY * 12 + epsilon)) return {
+			objectId: id,
+			message: "Keep the entire part inside the construction grid."
+		};
+		const collision = Object.entries(house.members).find(([otherId, other]) => otherId !== id && overlaps(pointList, outline(other)));
+		if (collision) return {
+			objectId: collision[0],
+			message: `This overlaps the ${parts[collision[1].part].name.toLowerCase()}.`
+		};
+	}
+	function finishIssue(house, id, finish) {
+		const host = house.members[finish.host];
+		const part = parts[finish.part];
+		if (!host || part.hostCategory !== parts[host.part].category) return {
+			objectId: id,
+			message: `Attach the ${part.name.toLowerCase()} to a ${part.hostCategory}.`
+		};
+		const onHost = Object.entries(house.finishes).filter(([otherId, other]) => otherId !== id && other.host === finish.host);
+		if ("heightIn" in part.geometry) {
+			const shape = parts[host.part].geometry;
+			if (!finish.wallFaceOriginIn || !("heightIn" in shape)) return {
+				objectId: id,
+				message: "Choose a position on the wall face."
 			};
-		} };
+			const [u, y] = finish.wallFaceOriginIn;
+			if (!Number.isFinite(u) || !Number.isFinite(y) || u < 0 || y < 0 || u + part.geometry.widthIn > shape.depthIn || y + part.geometry.heightIn > shape.heightIn) return {
+				objectId: finish.host,
+				message: `Keep the whole ${part.name.toLowerCase()} within the wall face.`
+			};
+			for (const [otherId, other] of onHost) if (overlaps(finishOutline(house, finish), finishOutline(house, other))) return {
+				objectId: otherId,
+				message: "Finishes on the same wall cannot overlap."
+			};
+		} else if (onHost.length) return {
+			objectId: onHost[0][0],
+			message: "This roof already has a finish."
+		};
+	}
+	function sockets(member, kind) {
+		return Object.entries(parts[member.part][kind]).map(([name, coordinates]) => ({
+			name,
+			point: localToWorld(member, coordinates)
+		}));
+	}
+	function samePoint(a, b) {
+		return Math.abs(a[0] - b[0]) <= epsilon && Math.abs(a[1] - b[1]) <= epsilon;
+	}
+	function sameSocket(a, b) {
+		return a[0] === b[0] && a[1] === b[1];
+	}
+	function jointPoint(house, joint) {
+		return sockets(house.members[joint.seat[0]], "seats").find((socket) => socket.name === joint.seat[1]).point;
+	}
+	function reconnect(house, affected) {
+		const members = Object.entries(house.members);
+		const next = house.joints.filter(({ seat, support }) => !affected.has(seat[0]) && !affected.has(support[0]));
+		const seatTaken = (id, name) => next.some(({ seat }) => sameSocket(seat, [id, name]));
+		const supportTaken = (id, name) => next.some(({ support }) => sameSocket(support, [id, name]));
+		function add(support, seat, member) {
+			const from = support[0] === "ground" ? "ground" : parts[house.members[support[0]].part].category;
+			const previous = house.joints.find((joint) => sameSocket(joint.support, support) && sameSocket(joint.seat, seat));
+			const preset = connectionPreset(from, member.part, previous?.preset);
+			if (preset) next.push({
+				support,
+				seat,
+				preset
+			});
+		}
+		for (const [id, member] of members) {
+			if (member.rotationDeg) continue;
+			for (const seat of sockets(member, "seats")) {
+				if (seatTaken(id, seat.name)) continue;
+				if (affected.has(id) && seat.name === "ground-center" && Math.abs(seat.point[1] - groundIn) <= epsilon) add(["ground"], [id, seat.name], member);
+				for (const [otherId, other] of members) {
+					if (id === otherId || other.rotationDeg || !affected.has(id) && !affected.has(otherId)) continue;
+					if (!connectionPreset(parts[other.part].category, member.part)) continue;
+					const support = sockets(other, "supports").find((socket) => samePoint(socket.point, seat.point) && !supportTaken(otherId, socket.name));
+					if (!support || seatTaken(id, seat.name)) continue;
+					add([otherId, support.name], [id, seat.name], member);
+				}
+			}
+		}
+		return next;
+	}
+	function incompatibleContact(house, id, member) {
+		if (member.rotationDeg) return void 0;
+		for (const [otherId, other] of Object.entries(house.members)) {
+			if (otherId === id || other.rotationDeg) continue;
+			const incoming = sockets(member, "seats").some((seat) => sockets(other, "supports").some((support) => samePoint(seat.point, support.point)));
+			const outgoing = sockets(member, "supports").some((support) => sockets(other, "seats").some((seat) => samePoint(support.point, seat.point)));
+			if (incoming && !connectionPreset(parts[other.part].category, member.part) || outgoing && !connectionPreset(parts[member.part].category, other.part)) return {
+				objectId: otherId,
+				message: `These sockets cannot connect to the ${parts[other.part].name.toLowerCase()}.`
+			};
+		}
+	}
+	function putMember(house, id, member) {
+		const next = {
+			...house,
+			members: {
+				...house.members,
+				[id]: member
+			}
+		};
+		const figure = house.figure;
+		if (figure?.floor === id) {
+			const old = house.members[id];
+			const oldTop = sockets(old, "supports")[0].point[1];
+			const newTop = sockets(member, "supports")[0].point[1];
+			next.figure = {
+				floor: id,
+				feetIn: [figure.feetIn[0] + member.originIn[0] - old.originIn[0], figure.feetIn[1] + newTop - oldTop]
+			};
+		}
+		next.joints = reconnect(next, /* @__PURE__ */ new Set([id]));
+		return next;
+	}
+	function changeMemberMaterial(house, id, part) {
+		const previous = house.members[id];
+		const member = {
+			...previous,
+			part
+		};
+		const oldSupports = sockets(previous, "supports");
+		const newSupports = sockets(member, "supports");
+		const rise = oldSupports.length ? newSupports[0].point[1] - oldSupports[0].point[1] : 0;
+		const affected = /* @__PURE__ */ new Set([id]);
+		if (rise) {
+			for (const supportId of affected) for (const joint of house.joints) if (joint.support[0] === supportId) affected.add(joint.seat[0]);
+		}
+		const members = {
+			...house.members,
+			[id]: member
+		};
+		for (const dependent of affected) {
+			if (dependent === id) continue;
+			const [x, y] = members[dependent].originIn;
+			members[dependent] = {
+				...members[dependent],
+				originIn: [x, y + rise]
+			};
+		}
+		const next = {
+			...house,
+			members
+		};
+		for (const changed of affected) {
+			const issue = memberIssue(next, changed, members[changed]) ?? incompatibleContact(next, changed, members[changed]);
+			if (issue) return { issue };
+		}
+		if (next.figure && affected.has(next.figure.floor)) {
+			const [x, y] = next.figure.feetIn;
+			next.figure = {
+				...next.figure,
+				feetIn: [x, y + rise]
+			};
+		}
+		next.joints = reconnect(next, affected);
+		return { house: next };
+	}
+	function removeObject(house, id) {
+		const { [id]: _member, ...members } = house.members;
+		return {
+			members,
+			finishes: Object.fromEntries(Object.entries(house.finishes).filter(([key, finish]) => key !== id && finish.host !== id)),
+			joints: house.joints.filter(({ seat, support }) => seat[0] !== id && support[0] !== id),
+			figure: id === "figure" || house.figure?.floor === id ? null : house.figure
+		};
+	}
+	function houseCost(house) {
+		return [...Object.values(house.members), ...Object.values(house.finishes)].reduce((total, object) => total + parts[object.part].priceUsdPerPlacement, 0);
+	}
+	function supportedMembers(house) {
+		const supported = /* @__PURE__ */ new Set(["ground"]);
+		let added = true;
+		while (added) {
+			added = false;
+			for (const [id, member] of Object.entries(house.members)) {
+				if (supported.has(id)) continue;
+				if (sockets(member, "seats").every(({ name }) => house.joints.some(({ support, seat }) => sameSocket(seat, [id, name]) && supported.has(support[0])))) {
+					supported.add(id);
+					added = true;
+				}
+			}
+		}
+		return supported;
+	}
+	function roomOnFloor(house, id, supported) {
+		const floor = house.members[id];
+		if (!floor || parts[floor.part].category !== "floor" || !supported.has(id)) return void 0;
+		const [left, right] = sockets(floor, "supports");
+		const walls = [left, right].map(({ name }) => house.joints.find(({ seat, support }) => sameSocket(support, [id, name]) && parts[house.members[seat[0]].part].category === "wall")?.seat[0]);
+		if (!walls[0] || !walls[1] || walls[0] === walls[1]) return void 0;
+		const [leftWall, rightWall] = walls;
+		const overhead = house.joints.find(({ support, seat }) => {
+			if (support[0] !== leftWall || !supported.has(seat[0])) return false;
+			const category = parts[house.members[seat[0]].part].category;
+			return (category === "ceiling" || category === "roof" || category === "floor") && house.joints.some((joint) => joint.support[0] === rightWall && joint.seat[0] === seat[0]);
+		});
+		if (!overhead) return void 0;
+		const leftShape = parts[house.members[leftWall].part].geometry;
+		const rightShape = parts[house.members[rightWall].part].geometry;
+		return {
+			left: left.point[0] + leftShape.widthIn / 2,
+			right: right.point[0] - rightShape.widthIn / 2,
+			floorY: left.point[1],
+			ceilingY: jointPoint(house, overhead)[1]
+		};
+	}
+	function figureFits(room, [x, y]) {
+		const halfWidth = rules_default.figure.collisionWidthIn / 2;
+		return Number.isFinite(x) && Math.abs(room.floorY - y) <= epsilon && x - halfWidth >= room.left && x + halfWidth <= room.right && y + rules_default.figure.heightIn <= room.ceilingY;
+	}
+	function checkJoints(house) {
+		const occupiedSeats = /* @__PURE__ */ new Set();
+		const occupiedSupports = /* @__PURE__ */ new Set();
+		for (const { seat, support, preset } of house.joints) {
+			const [id, seatName] = seat;
+			const member = house.members[id];
+			const target = member && !member.rotationDeg && sockets(member, "seats").find(({ name }) => name === seatName);
+			const fault = {
+				objectId: id,
+				message: "A connection has misaligned or incompatible sockets. Move the part to reconnect it."
+			};
+			if (!target || occupiedSeats.has(seat.join("/"))) return fault;
+			if (support[0] === "ground") {
+				if (seatName !== "ground-center" || Math.abs(target.point[1] - groundIn) > epsilon || !connectionPreset("ground", member.part)) return fault;
+			} else {
+				const backing = house.members[support[0]];
+				const socket = backing && !backing.rotationDeg && sockets(backing, "supports").find(({ name }) => name === support[1]);
+				if (!socket || !samePoint(socket.point, target.point) || occupiedSupports.has(support.join("/"))) return fault;
+				const expected = connectionPreset(parts[backing.part].category, member.part, preset);
+				if (!expected || preset && preset !== expected) return fault;
+				occupiedSupports.add(support.join("/"));
+			}
+			occupiedSeats.add(seat.join("/"));
+		}
+	}
+	function validateHouse(house) {
+		const entries = Object.entries(house.members);
+		if (!entries.length) return { message: "Place a foundation to start building." };
+		for (const [id, member] of entries) {
+			const issue = memberIssue(house, id, member);
+			if (issue) return issue;
+		}
+		const jointIssue = checkJoints(house);
+		if (jointIssue) return jointIssue;
+		if (!house.joints.some(({ support }) => support[0] === "ground")) return {
+			objectId: entries.find(([, member]) => parts[member.part].category === "foundation")?.[0] ?? entries[0][0],
+			message: "The house needs a foundation anchored to the ground."
+		};
+		const supported = supportedMembers(house);
+		const unsupported = entries.filter(([id]) => !supported.has(id));
+		if (unsupported.length) {
+			const [id, member] = unsupported.find(([key, part]) => sockets(part, "seats").some(({ name }) => !house.joints.some(({ seat }) => sameSocket(seat, [key, name])))) ?? unsupported[0];
+			return {
+				objectId: id,
+				message: `Connect every seat of the ${parts[member.part].name.toLowerCase()} to anchored supports.`
+			};
+		}
+		for (const [id, finish] of Object.entries(house.finishes)) {
+			const issue = finishIssue(house, id, finish);
+			if (issue) return issue;
+		}
+		if (!house.figure) return { message: "Place the figure on a supported floor inside the house." };
+		const room = roomOnFloor(house, house.figure.floor, supported);
+		if (!room || !figureFits(room, house.figure.feetIn)) return {
+			objectId: FIGURE_ID,
+			message: "Move the figure onto an anchored floor between connected walls with shelter above."
+		};
+	}
+	// src/editor-drawing.ts
+	function trace(context, project, polygon) {
+		context.beginPath();
+		polygon.forEach((point, index) => {
+			const { x, y } = project(point);
+			if (index === 0) context.moveTo(x, y);
+			else context.lineTo(x, y);
+		});
+		context.closePath();
+	}
+	function drawPart(context, project, polygon, color, glass = false) {
+		trace(context, project, polygon);
+		context.fillStyle = color;
+		context.fill();
+		context.strokeStyle = "#283d32";
+		context.lineWidth = 1;
+		context.stroke();
+		context.beginPath();
+		const top = polygon.at(-1);
+		const other = polygon.length === 4 ? polygon[2] : polygon[0];
+		const a = project(top);
+		const b = project(other);
+		context.moveTo(a.x, a.y);
+		context.lineTo(b.x, b.y);
+		if (glass) {
+			const [first, second, third, fourth] = polygon.map(project);
+			context.moveTo((first.x + second.x) / 2, (first.y + second.y) / 2);
+			context.lineTo((third.x + fourth.x) / 2, (third.y + fourth.y) / 2);
+			context.moveTo((first.x + fourth.x) / 2, (first.y + fourth.y) / 2);
+			context.lineTo((third.x + second.x) / 2, (third.y + second.y) / 2);
+		}
+		context.strokeStyle = "#fff9e6a1";
+		context.stroke();
+	}
+	function stickFigure(context, project, figure, color) {
+		const [x, y] = figure.feetIn;
+		const h = rules_default.figure.heightIn;
+		const w = rules_default.figure.collisionWidthIn / 2;
+		const head = project([x, y + h * .9]);
+		const rim = project([x, y + h]);
+		context.strokeStyle = color;
+		context.lineWidth = 2;
+		context.lineCap = "round";
+		context.beginPath();
+		context.arc(head.x, head.y, head.y - rim.y, 0, Math.PI * 2);
+		const line = (start, end) => {
+			const a = project(start);
+			const b = project(end);
+			context.moveTo(a.x, a.y);
+			context.lineTo(b.x, b.y);
+		};
+		line([x, y + h * .8], [x, y + h * .37]);
+		line([x - w, y + h * .52], [x, y + h * .68]);
+		line([x, y + h * .68], [x + w, y + h * .52]);
+		line([x - w, y], [x, y + h * .37]);
+		line([x, y + h * .37], [x + w, y]);
+		context.stroke();
+	}
+	function marker(context, project, point, color, r) {
+		const { x, y } = project(point);
+		context.fillStyle = color;
+		context.strokeStyle = "#fffbe9";
+		context.lineWidth = 1;
+		context.beginPath();
+		context.arc(x, y, r, 0, Math.PI * 2);
+		context.fill();
+		context.stroke();
+	}
+	function drawHouse(context, project, house, selection, problem, ghost) {
+		context.save();
+		function highlight(id, polygon) {
+			if (id !== selection && id !== problem) return;
+			trace(context, project, polygon);
+			context.strokeStyle = id === problem ? "#a93429" : "#fff3a6";
+			context.lineWidth = 2.5;
+			if (id === problem) context.setLineDash([4, 3]);
+			context.stroke();
+			context.setLineDash([]);
+		}
+		for (const [id, member] of Object.entries(house.members)) {
+			const polygon = outline(member);
+			drawPart(context, project, polygon, parts[member.part].color);
+			highlight(id, polygon);
+		}
+		for (const [id, finish] of Object.entries(house.finishes)) {
+			const polygon = finishOutline(house, finish);
+			drawPart(context, project, polygon, parts[finish.part].color, finish.part === "glass-window");
+			highlight(id, polygon);
+		}
+		if (house.figure) {
+			const color = problem === "figure" ? "#a93429" : selection === "figure" ? "#fff3a6" : "#505957";
+			stickFigure(context, project, house.figure, color);
+		}
+		for (const member of Object.values(house.members)) {
+			if (member.rotationDeg) continue;
+			for (const support of sockets(member, "supports")) marker(context, project, support.point, "#9a8052", 2.6);
+		}
+		for (const joint of house.joints) marker(context, project, jointPoint(house, joint), "#276d50", 4);
+		if (ghost) {
+			const errorColor = "#a93429";
+			const goodColor = "#194d3a";
+			if (ghost.polygon) {
+				context.globalAlpha = .48;
+				context.fillStyle = ghost.invalid ? "#f27b70" : ghost.color ?? goodColor;
+				trace(context, project, ghost.polygon);
+				context.fill();
+				context.globalAlpha = 1;
+				context.lineWidth = 2;
+				context.setLineDash([5, 4]);
+				context.strokeStyle = ghost.invalid ? errorColor : goodColor;
+				context.stroke();
+				context.setLineDash([]);
+			}
+			if (ghost.figure) stickFigure(context, project, ghost.figure, ghost.invalid ? errorColor : goodColor);
+			for (const point of ghost.joints ?? []) marker(context, project, point, "#43aa78", 5);
+		}
+		context.restore();
+	}
+	// src/placement.ts
+	var snapDistanceIn = gridIn * .9;
+	function snapGrid(value) {
+		const steps = Math.round(value / gridIn);
+		return steps === 0 ? 0 : steps * gridIn;
+	}
+	function placementHandle(member) {
+		const { category, geometry } = parts[member.part];
+		if (category === "wall") return member.originIn;
+		const left = "xMinIn" in geometry ? geometry.xMinIn : 0;
+		return [member.originIn[0] + left + geometry.widthIn / 2, member.originIn[1]];
+	}
+	function memberAt(house, id, part, rotationDeg, pointer) {
+		const basis = {
+			part,
+			originIn: [0, 0],
+			rotationDeg
+		};
+		const [pivotX, pivotY] = placementHandle(basis);
+		const raw = [pointer[0] - pivotX, pointer[1] - pivotY];
+		const grid = [snapGrid(raw[0]), snapGrid(raw[1])];
+		if (rotationDeg) return {
+			...basis,
+			originIn: grid
+		};
+		if (parts[part].category === "foundation" && Math.abs(raw[1] - groundIn) <= snapDistanceIn) return {
+			...basis,
+			originIn: [grid[0], groundIn]
+		};
+		const free = (otherId, socket, kind) => !house.joints.some((joint) => joint[kind][0] === otherId && joint[kind][1] === socket && joint.seat[0] !== id && joint.support[0] !== id);
+		let nearest = grid;
+		let distance = snapDistanceIn;
+		function offer(existing, local) {
+			const origin = [existing[0] - local[0], existing[1] - local[1]];
+			const gap = Math.hypot(origin[0] - raw[0], origin[1] - raw[1]);
+			if (gap < distance) {
+				distance = gap;
+				nearest = origin;
+			}
+		}
+		for (const [otherId, existing] of Object.entries(house.members)) {
+			if (otherId === id || existing.rotationDeg) continue;
+			if (connectionPreset(parts[existing.part].category, part)) for (const support of sockets(existing, "supports")) {
+				if (!free(otherId, support.name, "support")) continue;
+				for (const seat of sockets(basis, "seats")) offer(support.point, seat.point);
+			}
+			if (connectionPreset(parts[part].category, existing.part)) for (const seat of sockets(existing, "seats")) {
+				if (!free(otherId, seat.name, "seat")) continue;
+				for (const support of sockets(basis, "supports")) offer(seat.point, support.point);
+			}
+		}
+		return {
+			...basis,
+			originIn: nearest
+		};
+	}
+	function finishAt(house, part, pointer) {
+		const definition = parts[part];
+		const matches = Object.entries(house.members).filter(([, host]) => parts[host.part].category === definition.hostCategory);
+		if (!("heightIn" in definition.geometry)) {
+			const target = matches.find(([, host]) => containsPoint(outline(host), pointer, gridIn / 4));
+			return target ? {
+				part,
+				host: target[0]
+			} : void 0;
+		}
+		let best;
+		let distance = 1e400;
+		for (const [id, wall] of matches) {
+			const [x, y] = worldToLocal(wall, pointer);
+			const geometry = parts[wall.part].geometry;
+			if (!("heightIn" in geometry) || Math.abs(x) > geometry.depthIn / 2 || y < 0 || y > geometry.heightIn) continue;
+			if (Math.abs(x) >= distance) continue;
+			distance = Math.abs(x);
+			best = {
+				part,
+				host: id,
+				wallFaceOriginIn: [snapGrid(x + (geometry.depthIn - definition.geometry.widthIn) / 2), part === "wood-door" ? 0 : snapGrid(y - definition.geometry.heightIn / 2)]
+			};
+		}
+		return best;
+	}
+	function figureAt(house, pointer) {
+		const supported = supportedMembers(house);
+		let highest = -1e400;
+		let placement = null;
+		for (const id of Object.keys(house.members)) {
+			const room = roomOnFloor(house, id, supported);
+			if (!room || pointer[1] < room.floorY - gridIn / 4 || pointer[1] > room.ceilingY || room.floorY <= highest) continue;
+			const feetIn = [snapGrid(pointer[0]), room.floorY];
+			if (!figureFits(room, [pointer[0], room.floorY]) || !figureFits(room, feetIn)) continue;
+			highest = room.floorY;
+			placement = {
+				floor: id,
+				feetIn
+			};
+		}
+		return placement;
+	}
+	function objectAt(house, pointer) {
+		if (house.figure) {
+			const [x, y] = house.figure.feetIn;
+			if (Math.abs(x - pointer[0]) <= rules_default.figure.collisionWidthIn / 2 && pointer[1] >= y && pointer[1] <= y + rules_default.figure.heightIn) return "figure";
+		}
+		for (const [id, finish] of Object.entries(house.finishes).reverse()) if (containsPoint(finishOutline(house, finish), pointer, 1)) return id;
+		return Object.entries(house.members).reverse().find(([, member]) => containsPoint(outline(member), pointer, 2))?.[0];
 	}
 	// src/scene.ts
 	var { playableBoundsFt } = rules_default.editor;
@@ -701,7 +1717,7 @@
 		context.fillStyle = "#253f32";
 		context.fillRect(upperLeft.x, ground - 1, lowerRight.x - upperLeft.x, 2);
 	}
-	function mountScene(canvas) {
+	function mountScene(canvas, drawOverlay) {
 		const context = canvas.getContext("2d");
 		if (!context) return;
 		const drawingContext = context;
@@ -709,10 +1725,22 @@
 			const { width, height } = canvas.getBoundingClientRect();
 			if (width === 0 || height === 0) return;
 			const ratio = window.devicePixelRatio;
-			canvas.width = Math.max(1, Math.round(width * ratio));
-			canvas.height = Math.max(1, Math.round(height * ratio));
+			const pixelWidth = Math.max(1, Math.round(width * ratio));
+			const pixelHeight = Math.max(1, Math.round(height * ratio));
+			if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+			if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
 			drawingContext.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
 			drawScene(drawingContext, width, height);
+			drawOverlay(drawingContext, createViewport(width, height, playableBoundsFt));
+		}
+		let pending = false;
+		function refresh() {
+			if (pending) return;
+			pending = true;
+			requestAnimationFrame(() => {
+				pending = false;
+				redraw();
+			});
 		}
 		function watchDisplayScale() {
 			window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener("change", () => {
@@ -720,9 +1748,10 @@
 				watchDisplayScale();
 			}, { once: true });
 		}
-		new ResizeObserver(redraw).observe(canvas);
+		new ResizeObserver(refresh).observe(canvas);
 		watchDisplayScale();
 		redraw();
+		return refresh;
 	}
 	// src/main.ts
 	var workspace = document.getElementById("workspace");
@@ -730,81 +1759,424 @@
 	var editorTitle = document.getElementById("editor-title");
 	var categoryList = document.getElementById("part-categories");
 	var material = document.querySelector("#material");
+	var materialField = document.getElementById("material-field");
 	var partSwatch = document.getElementById("part-swatch");
 	var partName = document.getElementById("part-name");
 	var partSize = document.getElementById("part-dimensions");
+	var partWeight = document.getElementById("part-weight");
 	var partPrice = document.getElementById("part-price");
+	var partPosition = document.getElementById("part-position");
 	var magnitude = document.querySelector("#magnitude");
 	var startTest = document.querySelector("#start-test");
 	var testHelp = document.getElementById("test-help");
 	var runPanel = document.getElementById("run-panel");
 	var runTitle = document.getElementById("run-title");
+	var runSummary = document.getElementById("run-summary");
 	var editHouse = document.querySelector("#edit-house");
-	var selectedCategory = categories[0].id;
+	var canvas = document.querySelector("#site-canvas");
+	var tools = document.querySelector(".scene-tools");
+	var selectButton = document.querySelector("#select-tool");
+	var moveButton = document.querySelector("#move-tool");
+	var rotateButton = document.querySelector("#rotate-tool");
+	var deleteButton = document.querySelector("#delete-tool");
+	var figureButton = document.querySelector("#figure-tool");
+	var placementHelp = document.getElementById("placement-help");
+	var objectCount = document.getElementById("object-count");
+	var objectList = document.getElementById("object-list");
+	var cost = document.getElementById("house-cost");
+	var referenceSelect = document.querySelector("#reference-house");
+	var number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 	var categoryButtons = /* @__PURE__ */ new Map();
-	function showSelectedPart() {
-		const entry = partsFor(selectedCategory).find(([id]) => id === material.value);
-		if (!entry) return;
-		const [, part] = entry;
+	var house = emptyHouse();
+	var issue = validateHouse(house);
+	var category = categories[0].id;
+	var tool = "build";
+	var phase = "editing";
+	var selection;
+	var pointer;
+	var preview;
+	var message;
+	var buildRotation = 0;
+	var nextNumber = 1;
+	function currentPart() {
+		return material.value;
+	}
+	function selectedMember() {
+		return selection ? house.members[selection] : void 0;
+	}
+	function describePosition([x, y]) {
+		return `X ${number.format(x)} in · Y ${number.format(y)} in`;
+	}
+	function updateOptions(selectedCategory, preferred) {
+		category = selectedCategory;
+		material.replaceChildren(...partsFor(category).map(([id, part]) => new Option(materialName(part), id)));
+		if (preferred) material.value = preferred;
+	}
+	function showPart() {
+		const member = selectedMember();
+		const finish = selection ? house.finishes[selection] : void 0;
+		const showFigure = selection === "figure" || tool === "figure";
+		materialField.hidden = showFigure;
+		if (showFigure) {
+			partSwatch.style.setProperty("--part-color", "#6b7470");
+			partSwatch.dataset.part = "figure";
+			partName.textContent = "Stick figure";
+			partSize.textContent = `${rules_default.figure.heightIn} in tall`;
+			partWeight.textContent = `${rules_default.figure.weightLbf} lbf`;
+			partPrice.textContent = "0 USD";
+			partPosition.hidden = !house.figure || selection !== "figure";
+			if (!partPosition.hidden) partPosition.textContent = describePosition(house.figure.feetIn);
+			return;
+		}
+		const id = member?.part ?? finish?.part ?? currentPart();
+		const part = parts[id];
 		partSwatch.style.setProperty("--part-color", part.color);
-		partSwatch.dataset.part = selectedCategory;
+		partSwatch.dataset.part = part.category;
 		partName.textContent = part.name;
 		partSize.textContent = partDimensions(part);
+		partWeight.textContent = `${number.format(partWeightLbf(id))} lbf`;
 		partPrice.textContent = `${costLabel(part.priceUsdPerPlacement)} per placement`;
+		partPosition.hidden = !member && !finish;
+		if (member) partPosition.textContent = `${describePosition(member.originIn)}${part.category === "wall" ? ` · ${member.rotationDeg ?? 0}°` : ""}`;
+		if (finish) partPosition.textContent = `Host ${parts[house.members[finish.host].part].name.toLowerCase()}`;
 	}
-	function showCategory(category) {
-		selectedCategory = category;
-		for (const [id, button] of categoryButtons) button.setAttribute("aria-pressed", String(id === category));
-		material.replaceChildren(...partsFor(category).map(([id, part]) => new Option(materialName(part), id)));
-		showSelectedPart();
+	function refreshObjectList() {
+		const focused = document.activeElement?.dataset.object;
+		let restoreFocus;
+		const buttons = [];
+		const add = (id, label) => {
+			const button = document.createElement("button");
+			button.type = "button";
+			button.textContent = label;
+			button.dataset.object = id;
+			button.toggleAttribute("data-problem", issue?.objectId === id);
+			button.setAttribute("aria-pressed", String(id === selection));
+			button.addEventListener("click", () => selectObject(id));
+			if (id === focused) restoreFocus = button;
+			buttons.push(button);
+		};
+		for (const [id, member] of Object.entries(house.members)) add(id, `${parts[member.part].name} · ${describePosition(member.originIn)}`);
+		for (const [id, finish] of Object.entries(house.finishes)) add(id, `${parts[finish.part].name} · ${describePosition(finishOutline(house, finish)[0])}`);
+		if (house.figure) add(FIGURE_ID, `Stick figure · ${describePosition(house.figure.feetIn)}`);
+		objectCount.textContent = `${buttons.length} ${buttons.length === 1 ? "item" : "items"}`;
+		objectList.replaceChildren(...buttons);
+		if (buttons.length === 0) objectList.textContent = "The site is empty.";
+		restoreFocus?.focus({ preventScroll: true });
 	}
-	for (const category of categories) {
+	function memberPreview(id, candidate) {
+		const problem = memberIssue(house, id, candidate) ?? incompatibleContact(house, id, candidate);
+		const ghost = {
+			polygon: outline(candidate),
+			color: parts[candidate.part].color,
+			invalid: !!problem
+		};
+		if (problem) return {
+			issue: problem,
+			ghost
+		};
+		const next = putMember(house, id, candidate);
+		const joints = next.joints.filter((joint) => joint.seat[0] === id || joint.support[0] === id).map((joint) => jointPoint(next, joint));
+		return {
+			next,
+			ghost: {
+				...ghost,
+				joints
+			}
+		};
+	}
+	function previewAt(point) {
+		if (tool === "select") return void 0;
+		if (tool === "figure" || tool === "move" && selection === "figure") {
+			const figure = figureAt(house, point);
+			return figure ? {
+				next: {
+					...house,
+					figure
+				},
+				ghost: { figure }
+			} : { issue: { message: "Choose a spot inside a sheltered room on an anchored floor." } };
+		}
+		const moving = tool === "move" ? selection : void 0;
+		const id = moving ?? `placed-${nextNumber}`;
+		const part = (moving ? house.members[moving] ?? house.finishes[moving] : void 0)?.part ?? currentPart();
+		if (isMemberPart(part)) {
+			const rotation = moving ? house.members[moving]?.rotationDeg ?? 0 : buildRotation;
+			return memberPreview(id, memberAt(house, id, part, rotation, point));
+		}
+		const finish = finishAt(house, part, point);
+		if (!finish) return { issue: { message: `Choose a ${parts[part].hostCategory} for this finish.` } };
+		const problem = finishIssue(house, id, finish);
+		const ghost = {
+			polygon: finishOutline(house, finish),
+			color: parts[part].color,
+			invalid: !!problem
+		};
+		return problem ? {
+			issue: problem,
+			ghost
+		} : {
+			next: {
+				...house,
+				finishes: {
+					...house.finishes,
+					[id]: finish
+				}
+			},
+			ghost
+		};
+	}
+	var toolHints = {
+		build: "Click the site to place the part. Escape cancels.",
+		select: "Click a part or choose it in Placed objects.",
+		move: "Click a new position. Escape cancels the move.",
+		figure: "Click inside a room to place the figure on its floor."
+	};
+	function refreshPreview() {
+		preview = pointer && phase === "editing" ? previewAt(pointer) : void 0;
+		const text = message?.message ?? preview?.issue?.message ?? toolHints[tool];
+		if (placementHelp.textContent !== text) placementHelp.textContent = text;
+		placementHelp.toggleAttribute("data-error", !!preview?.issue || !!message?.objectId);
+		refreshScene?.();
+	}
+	function render() {
+		for (const [id, button] of categoryButtons) button.setAttribute("aria-pressed", String(tool === "build" && id === category));
+		selectButton.setAttribute("aria-pressed", String(tool === "select"));
+		moveButton.setAttribute("aria-pressed", String(tool === "move"));
+		figureButton.setAttribute("aria-pressed", String(tool === "figure"));
+		moveButton.disabled = !selection;
+		deleteButton.disabled = !selection;
+		const member = selectedMember();
+		rotateButton.disabled = !(member ? parts[member.part].category === "wall" : tool === "build" && category === "wall");
+		canvas.dataset.tool = tool;
+		startTest.disabled = !!issue;
+		testHelp.textContent = issue?.message ?? "House ready for testing.";
+		testHelp.toggleAttribute("data-error", !!issue?.objectId);
+		cost.textContent = costLabel(houseCost(house));
+		showPart();
+		refreshObjectList();
+		refreshPreview();
+	}
+	function updateHouse(next) {
+		house = next;
+		issue = validateHouse(house);
+		message = void 0;
+		render();
+	}
+	function selectObject(id) {
+		selection = id;
+		tool = "select";
+		message = void 0;
+		if (id && id !== "figure") {
+			const part = (house.members[id] ?? house.finishes[id]).part;
+			updateOptions(parts[part].category, part);
+		}
+		render();
+	}
+	function activateCategory(id) {
+		selection = void 0;
+		tool = "build";
+		buildRotation = 0;
+		message = void 0;
+		updateOptions(id);
+		render();
+	}
+	function commitPreview(candidate) {
+		if (!candidate?.next) {
+			message = candidate?.issue;
+			refreshPreview();
+			return;
+		}
+		if (tool === "build") nextNumber += 1;
+		if (tool === "figure") selection = FIGURE_ID;
+		if (tool !== "build") tool = "select";
+		updateHouse(candidate.next);
+	}
+	function rotate() {
+		const member = selectedMember();
+		if (member && selection && parts[member.part].category === "wall") {
+			const candidate = memberPreview(selection, {
+				...member,
+				rotationDeg: member.rotationDeg ? 0 : 90
+			});
+			if (candidate.next) tool = "select";
+			commitPreview(candidate);
+		} else if (tool === "build" && category === "wall") {
+			buildRotation = buildRotation ? 0 : 90;
+			message = { message: `Wall orientation ${buildRotation}°.` };
+			refreshPreview();
+		}
+	}
+	function deleteSelection() {
+		if (!selection) return;
+		const next = removeObject(house, selection);
+		selection = void 0;
+		tool = "select";
+		updateHouse(next);
+	}
+	function pointerIn(event) {
+		const rect = canvas.getBoundingClientRect();
+		const world = createViewport(rect.width, rect.height, rules_default.editor.playableBoundsFt).toWorld(event.clientX - rect.left, event.clientY - rect.top);
+		return [world.x * 12, world.y * 12];
+	}
+	var refreshScene = mountScene(canvas, (ctx, viewport) => {
+		const project = ([x, y]) => viewport.toScreen(x / 12, y / 12);
+		drawHouse(ctx, project, house, selection, phase === "editing" ? preview?.issue?.objectId ?? message?.objectId ?? issue?.objectId : void 0, preview?.ghost);
+	});
+	for (const entry of categories) {
 		const button = document.createElement("button");
 		button.type = "button";
-		button.dataset.part = category.id;
+		button.dataset.part = entry.id;
 		const icon = document.createElement("span");
 		icon.className = "part-icon";
 		icon.setAttribute("aria-hidden", "true");
-		button.append(icon, category.name);
-		button.addEventListener("click", () => showCategory(category.id));
-		categoryButtons.set(category.id, button);
+		button.append(icon, entry.name);
+		button.addEventListener("click", () => activateCategory(entry.id));
+		categoryButtons.set(entry.id, button);
 		categoryList.append(button);
 	}
-	material.addEventListener("change", showSelectedPart);
-	showCategory(selectedCategory);
+	material.addEventListener("change", () => {
+		message = void 0;
+		const id = currentPart();
+		const member = selectedMember();
+		if (selection && member && isMemberPart(id)) {
+			const result = changeMemberMaterial(house, selection, id);
+			if (result.house) {
+				updateHouse(result.house);
+				return;
+			}
+			material.value = member.part;
+			message = result.issue;
+		}
+		render();
+	});
+	selectButton.addEventListener("click", () => selectObject(selection));
+	moveButton.addEventListener("click", () => {
+		if (!selection) return;
+		tool = "move";
+		message = void 0;
+		render();
+	});
+	figureButton.addEventListener("click", () => {
+		selection = void 0;
+		tool = "figure";
+		message = void 0;
+		render();
+	});
+	rotateButton.addEventListener("click", rotate);
+	deleteButton.addEventListener("click", deleteSelection);
+	canvas.addEventListener("pointermove", (event) => {
+		if (phase !== "editing") return;
+		pointer = pointerIn(event);
+		message = void 0;
+		refreshPreview();
+	});
+	canvas.addEventListener("pointerleave", () => {
+		pointer = void 0;
+		refreshPreview();
+	});
+	canvas.addEventListener("click", (event) => {
+		if (phase !== "editing") return;
+		pointer = pointerIn(event);
+		if (tool === "select") selectObject(objectAt(house, pointer));
+		else commitPreview(previewAt(pointer));
+	});
+	function selectionHandle() {
+		const member = selectedMember();
+		if (member) return placementHandle(member);
+		if (selection === "figure") return house.figure?.feetIn;
+		const finish = selection ? house.finishes[selection] : void 0;
+		if (!finish?.wallFaceOriginIn) return void 0;
+		const host = house.members[finish.host];
+		const shape = parts[finish.part].geometry;
+		if (!("heightIn" in shape)) return void 0;
+		const [u, y] = finish.wallFaceOriginIn;
+		return localToWorld(host, [u + shape.widthIn / 2 - parts[host.part].geometry.depthIn / 2, y + shape.heightIn / 2]);
+	}
+	var nudge = {
+		ArrowLeft: [-gridIn, 0],
+		ArrowRight: [gridIn, 0],
+		ArrowUp: [0, gridIn],
+		ArrowDown: [0, -gridIn]
+	};
+	workspace.addEventListener("keydown", (event) => {
+		if (phase !== "editing" || event.target instanceof HTMLElement && event.target.matches("select, input")) return;
+		if (event.key === "Escape") {
+			event.preventDefault();
+			pointer = void 0;
+			selectObject(selection);
+		} else if (event.key.toLowerCase() === "r") rotate();
+		else if (event.key === "Delete" && selection) {
+			event.preventDefault();
+			deleteSelection();
+		} else if (event.key in nudge && selection) {
+			const handle = selectionHandle();
+			if (!handle) return;
+			event.preventDefault();
+			const [dx, dy] = nudge[event.key];
+			tool = "move";
+			const candidate = previewAt([handle[0] + dx, handle[1] + dy]);
+			tool = "select";
+			commitPreview(candidate);
+		}
+	});
+	var referenceNames = {
+		"stable-anchored": "Stable anchored house",
+		"weak-connections": "Weak wall connections",
+		unsupported: "Unsupported house",
+		decorated: "Decorated house",
+		"vulnerable-roof": "Vulnerable roof"
+	};
+	referenceSelect.add(new Option("Empty site", "empty"));
+	for (const [key, name] of Object.entries(referenceNames)) referenceSelect.add(new Option(name, key));
+	document.getElementById("load-reference").addEventListener("click", () => {
+		const key = referenceSelect.value;
+		selection = void 0;
+		pointer = void 0;
+		tool = "select";
+		if (key === "empty") {
+			updateHouse(emptyHouse());
+			return;
+		}
+		const design = structuredClone(reference_designs_default.designs[key]);
+		const { members, finishes, joints, figure } = design;
+		for (const joint of joints) joint.preset = connectionPreset(joint.support[0] === "ground" ? "ground" : parts[members[joint.support[0]].part].category, members[joint.seat[0]].part, joint.preset);
+		magnitude.value = String(design.magnitude);
+		updateHouse({
+			members,
+			finishes,
+			joints,
+			figure
+		});
+	});
 	var magnitudes = Object.keys(rules_default.earthquake.peakGroundAccelerationFtPerS2ByMagnitude);
 	magnitude.replaceChildren(...magnitudes.map((value) => new Option(`Magnitude ${value} (${rules_default.units.magnitude})`, value)));
 	magnitude.value = String(rules_default.earthquake.defaultMagnitude);
-	document.getElementById("house-cost").textContent = costLabel(0);
 	document.getElementById("grid-spacing").textContent = `${gridFt} ft`;
 	document.getElementById("ground-elevation").textContent = `${groundFt} ft`;
-	var runHeadings = {
-		preparing: "Preparing test",
-		simulating: "Running earthquake test",
-		results: "Test results"
-	};
-	function showPhase(phase) {
+	function showPhase(next) {
+		phase = next;
 		const editing = phase === "editing";
 		workspace.dataset.phase = phase;
 		editor.hidden = !editing;
+		tools.hidden = !editing;
+		placementHelp.hidden = !editing;
 		runPanel.hidden = editing;
-		editHouse.hidden = phase !== "results";
+		editHouse.hidden = editing;
+		pointer = void 0;
 		if (editing) editorTitle.focus();
-		else {
-			runTitle.textContent = runHeadings[phase];
-			runTitle.focus();
-		}
+		else runTitle.focus();
+		refreshPreview();
 	}
-	var flow = createRunFlow(showPhase);
-	var testRunner = null;
-	startTest.disabled = true;
-	startTest.addEventListener("click", async () => {
-		try {
-			await flow.start(testRunner);
-		} catch {
-			testHelp.textContent = "The earthquake test could not finish. Your house is ready to edit.";
+	startTest.addEventListener("click", () => {
+		issue = validateHouse(house);
+		if (issue) {
+			render();
+			return;
 		}
+		runTitle.textContent = "House ready for testing";
+		runSummary.textContent = `${Object.keys(house.members).length} members · ${house.joints.length} joints · ${costLabel(houseCost(house))} · ${magnitude.selectedOptions[0].text}. The design passed construction checks. Earthquake simulation comes in a later stage.`;
+		showPhase("preparing");
 	});
-	editHouse.addEventListener("click", flow.edit);
-	mountScene(document.querySelector("#site-canvas"));
+	editHouse.addEventListener("click", () => showPhase("editing"));
+	activateCategory(category);
 })();

@@ -19,5 +19,8 @@ export function createViewport(width: number, height: number, bounds: Bounds) {
     toScreen(xFt: number, yFt: number) {
       return { x: left + (xFt - bounds.minX) * scale, y: top + (bounds.maxY - yFt) * scale };
     },
+    toWorld(x: number, y: number) {
+      return { x: bounds.minX + (x - left) / scale, y: bounds.maxY - (y - top) / scale };
+    },
   };
 }
