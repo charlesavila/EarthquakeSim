@@ -6,7 +6,7 @@ Build the web game described in `spec.md`: construct a house in a two-dimensiona
 
 The working title from the specification is **Super epic mega ultra house construction natural disaster survival game**.
 
-This document plans the editor, structural behavior, earthquake animation, scoring, presentation, and testing. The Stage A specification and data are now in the repository.
+This document plans the editor, structural behavior, earthquake animation, scoring, presentation, and testing. The material library contains the Stage A rules, reference designs, and validation cases. [Material library](material_library.md)
 
 ### Confirmed decisions
 
@@ -17,9 +17,9 @@ This document plans the editor, structural behavior, earthquake animation, scori
 
 ### Requirements source and proposed defaults
 
-At planning time, the requirements were in an unsaved VS Code draft. The saved `spec.md` now includes those requirements and the Stage A validation register.
+At planning time, the requirements were in an unsaved VS Code draft. The saved `spec.md` contains those requirements.
 
-Stage A records the initial game settings in `spec.md` and `game-data/`. Update the expected test results when tuning the settings.
+Stage A records the initial game settings in `material_library.md` and `game-data/`. Update the expected test results when tuning the settings.
 
 - Start with a desktop browser and mouse-driven construction, with keyboard access to controls and selected objects.
 - Keep the first version in the browser, with the editable house retained in memory between tests. A server is unnecessary for the described game.
@@ -56,7 +56,7 @@ Use Vitest for meaningful calculation and simulation checks and Playwright for c
 
 ### What will be done
 
-- Save and reconcile the specification with the confirmed decisions above. Add the approved validation cases to `spec.md` so the repository's required validation procedure has a clear source.
+- Record the confirmed decisions and validation cases in `material_library.md` alongside the existing project specification.
 - Define standard part sizes, attachment points, permitted material combinations, and prices. Use actual dimensions for structural calculations and label any nominal lumber sizes clearly.
 - Specify weights in lbf, dimensions in ft or in, connection forces in lbf, moments in lbf·ft, stress in psi, time in s, acceleration in ft/s², and costs in USD. Distinguish weight from mass in the calculation layer.
 - Define how a placed assembly maps to physics bodies and scoring identities. Internal subdivisions must not create extra score or extra construction charges.
@@ -69,7 +69,7 @@ We will review the part catalog and sketch the reference houses together. For ea
 
 **Complete when:** the saved specification, catalog definitions, game rules, and reference cases agree. Any remaining tuning choices have explicit initial values.
 
-The Stage A walkthrough and validation command are in the specification. [Stage A validation](spec.md#validation-cases)
+The Stage A walkthrough and validation command are in the material library. [Stage A validation](material_library.md#validation-cases)
 
 ## Stage B: Create the web shell and scene
 
@@ -247,7 +247,7 @@ Use a clean checkout, install the locked dependencies, and follow the setup inst
 
 ## Validation register
 
-The specification contains the current validation cases, including the Stage A checks. Rerun every executable case after each change. Cases that depend on unfinished stages remain pending with their prerequisites. [Specification validation cases](spec.md#validation-cases)
+The material library contains the current validation cases, including the Stage A checks. Rerun every executable case after each change. Cases that depend on unfinished stages remain pending with their prerequisites. [Validation cases](material_library.md#validation-cases)
 
 | Case | Test and expected result | First available |
 | --- | --- | --- |
@@ -274,7 +274,7 @@ Numerical tests compare against hand-derived loads and explicit game rules, not 
 
 - Pull before starting and read the current `spec.md` and `AGENTS.md`.
 - Implement the stage in reviewable increments and preserve unrelated user work.
-- Run applicable checks and rerun all executable validation cases in `spec.md` after each change. Explain pending cases and numerical failures explicitly.
+- Run applicable checks and rerun all executable validation cases in `material_library.md` after each change. Explain pending cases and numerical failures explicitly.
 - Provide a local walkthrough using the stage's test instructions, including what we expect to observe and how to tell whether it passed.
 - Add the required `prompts.md` entry using the name from `git config user.name`, including the request, changes, validation, and outcome.
 - Commit and push each change that passes validation. Report the current stage, passed checks, and any unresolved issues before starting dependent work.

@@ -27,3 +27,9 @@
 - Charles entered the request to read `AGENTS.md`, `spec.md`, and `plan.md`, then build Stage A.
 - Pulled the repository, reconciled the saved specification with the plan, and added the part catalog, rule settings, five reference designs, a load-path sketch, and the validation register. Added a Python validation command and linked the walkthrough from the plan.
 - All executable Stage A checks passed. The catalog prices and weights, reference geometry and anchoring, finish placement, and scoring matched the expected results. Browser and physics cases remain pending their implementation stages.
+
+## Request to move Stage A documentation
+
+- Charles asked to move everything added to `spec.md` into `material_library.md`.
+- Restored the pre-Stage A version of `spec.md`, moved the Stage A text to `material_library.md`, and updated the validation references in `AGENTS.md` and `plan.md`.
+- Verified the restored specification against Git history, checked the moved text and local links, and reran all executable Stage A cases successfully.

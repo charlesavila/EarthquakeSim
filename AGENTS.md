@@ -2,4 +2,4 @@
 - After each request, add an entry to prompts.md: who entered the prompt (use the name from `git config user.name`), what they asked, what you changed, and whether it worked.
 - Pull before starting work, and push after every change that passes validation.
 - Units are US customary; label every number shown to the user.
-- Rerun the validation cases in spec.md after every change.
+- Rerun the validation cases in material_library.md after every change.
