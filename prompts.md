@@ -33,3 +33,9 @@
 - Charles asked to move everything added to `spec.md` into `material_library.md`.
 - Restored the pre-Stage A version of `spec.md`, moved the Stage A text to `material_library.md`, and updated the validation references in `AGENTS.md` and `plan.md`.
 - Verified the restored specification against Git history, checked the moved text and local links, and reran all executable Stage A cases successfully.
+
+## Request to build Stage B
+
+- Charles asked to build Stage B from the project plan.
+- Added the Vite and TypeScript shell, a responsive canvas construction site, catalog and difficulty controls, and the editing, preparing, simulating, and results states. Added build and test commands and documented the walkthrough. Start Test is disabled until a testable house can be supplied.
+- All executable Stage A and Stage B checks passed. Verified the development server and production preview, labeled controls, ground alignment at desktop and narrow widths, high-density rendering, and Chromium page zoom at 125%.

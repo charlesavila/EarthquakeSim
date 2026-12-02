@@ -83,7 +83,11 @@ The Stage A walkthrough and validation command are in the material library. [Sta
 
 ### How we will test it
 
-Open the local address printed by the development server. Confirm that the sky, grass, ground, and controls appear. Resize the browser and change browser zoom; the ground must stay aligned with the construction area. Check labels such as `House cost: 0 USD` and `Magnitude: 4 (dimensionless)`.
+From the repository root with Node.js 24 LTS, run `npm ci` and `npm run dev`. Open the local address printed by Vite. Check that the sky, grass, and level ground appear and that the construction grid meets the ground when you resize or zoom the browser.
+
+Select **Wall** and switch from **Dimensioned lumber** to **Reinforced concrete**. The selected price should change from 280 USD to 580 USD per placement, and the house cost should read 0 USD on the empty site. Use the keyboard to select a category and change the earthquake difficulty from magnitude 4 to magnitude 9 (both dimensionless). **Start Test** is disabled until a later stage can supply a testable house.
+
+Run `npm test` for the viewport and state checks. Install Chromium for Playwright with `npx playwright install chromium`, then run `npm run test:browser` to build the app, check types, and smoke-test the production preview. Run `npm run build` alone to produce `dist/`.
 
 **Complete when:** the page loads without console errors, the scene and controls remain usable after resizing, and the production build succeeds.
 

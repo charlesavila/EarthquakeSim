@@ -111,12 +111,15 @@ This side-view sketch shows the standard load path. The two wall support lines s
 
 After every change, run the currently executable cases. From the repository root run `python scripts/validate_stage_a.py` for the Stage A cases. For a manual walkthrough, compare the catalog's lumber dimensions and wall weight to the hand calculation, trace each load path in the reference sketch and data, add each design's part prices, and check the four rows in the score table. Cases that require a later stage remain pending until that prerequisite is implemented.
 
+Run `npm test` and `npm run test:browser` for Stage B. The browser command checks types, builds the production app, and runs the Chromium tests. Follow the plan for setup and the manual resize and zoom walkthrough. [Stage B walkthrough](plan.md#stage-b-create-the-web-shell-and-scene)
+
 | Case | Method and expected result | First available |
 | --- | --- | --- |
 | Catalog definitions and units | Review offered materials, sizes, snap points, units, and presets. Recompute the listed assembly weights using the actual stock dimensions. | Stage A |
 | Reference geometry and load paths | Check exact socket alignment, permitted interfaces, fixture overrides, anchoring, finish hosts, figure support, total weight, and price. Only the unsupported reference is ineligible to start. | Stage A |
 | Game-rule settings and score arithmetic | Check the stored tuning values, the score examples above, and the fixture counts and cost inputs. | Stage A |
 | Display units and conversions | Every displayed quantity has a unit or count label. Length, weight/mass, force, moment, density, and impulse round trips have at most 0.1% relative error. | Stage B labels, Stage D conversions |
+| Scene and editor shell | The production preview loads without page or console errors. The grid meets the level ground across viewport sizes and display scales. Catalog and difficulty controls update the selected values. The run flow moves through editing, preparing, simulating, and results when a test runner is supplied. | Stage B |
 | Placement | Foundation snaps to ground. Compatible endpoints join. Crossings without joints stay unconnected. Reject overlap and underground placement. | Stage C |
 | Catalog and cost in the editor | Material changes update weight, properties, and cost. Placement and deletion add and remove each charge once. | Stage C |
 | Start validation | Block an empty house, missing or unsupported figure, invalid geometry, and unanchored structure. The stable reference can start. | Stage C |

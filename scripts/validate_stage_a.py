@@ -268,7 +268,7 @@ def main():
             raise AssertionError(f"Invalid reference design {name}: {error}") from error
     validate_fixture_variants(fixtures["designs"])
     validate_rules_and_scores(rules, fixtures["scoringExamples"])
-    print("All Stage A cases passed. Browser and physics cases require later stages.")
+    print("All Stage A cases passed.")
 
 
 if __name__ == "__main__":

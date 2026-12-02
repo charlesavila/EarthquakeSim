@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f6f5ee">
+    <link rel="icon" href="./favicon.png" type="image/png">
+    <title>Super epic mega ultra house construction natural disaster survival game</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <h1>Earthquake Sim</h1>
+        </div>
+        <p class="house-cost">House cost <strong id="house-cost">0 USD</strong></p>
+      </div>
+    </header>
+
+    <main id="workspace" class="workspace" data-phase="editing">
+      <aside id="editor" class="editor card" aria-labelledby="editor-title">
+        <div class="editor-heading">
+          <h2 id="editor-title" tabindex="-1">Build your house</h2>
+          <p>Choose a part and a material to see its dimensions and price.</p>
+        </div>
+
+        <fieldset class="parts-field">
+          <legend>Building parts</legend>
+          <div id="part-categories" class="part-categories"></div>
+        </fieldset>
+
+        <div class="material-field">
+          <label for="material">Material</label>
+          <select id="material"></select>
+        </div>
+
+        <section id="selected-part" class="selection" aria-label="Selected part" aria-live="polite" aria-atomic="true">
+          <span id="part-swatch" class="swatch" aria-hidden="true"></span>
+          <div>
+            <h3 id="part-name"></h3>
+            <p id="part-dimensions"></p>
+            <p id="part-price" class="part-price"></p>
+          </div>
+        </section>
+
+        <div class="test-settings">
+          <label for="magnitude">Earthquake difficulty (magnitude)</label>
+          <select id="magnitude"></select>
+        </div>
+
+        <div class="test-actions">
+          <button id="start-test" class="primary-button" type="button" aria-describedby="test-help" disabled>Start Test</button>
+          <p id="test-help" aria-live="polite">Testing unlocks after house placement is available.</p>
+        </div>
+
+        <details class="editor-help">
+          <summary>Construction help</summary>
+          <p>Start at the ground line with a foundation. Windows and doors attach to walls and leave the framing intact. Difficulty sets how hard the ground shakes in the game.</p>
+        </details>
+      </aside>
+
+      <section class="scene card" aria-labelledby="scene-title">
+        <header class="scene-header">
+          <h2 id="scene-title">Construction site</h2>
+          <span class="grid-label"><span class="grid-icon" aria-hidden="true"></span> Grid <strong id="grid-spacing"></strong></span>
+        </header>
+        <div class="scene-frame">
+          <canvas id="site-canvas" role="img" aria-label="A construction grid meets level ground in a grassy field under a blue sky."></canvas>
+        </div>
+        <footer class="scene-footer">
+          <span class="ground-key" aria-hidden="true"></span>
+          <span>Ground elevation <strong id="ground-elevation"></strong></span>
+        </footer>
+      </section>
+
+      <section id="run-panel" class="run-panel card" aria-labelledby="run-title" hidden>
+        <h2 id="run-title" tabindex="-1"></h2>
+        <button id="edit-house" class="primary-button" type="button" hidden>Edit House</button>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
