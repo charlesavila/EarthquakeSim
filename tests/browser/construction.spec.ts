@@ -121,6 +121,10 @@ test('walls snap to the foundation sockets and the slab works as the ground floo
   await expect(page.locator('#part-position')).toHaveText('X 72 in · Y 12 in');
   await page.getByRole('button', { name: 'Start Test' }).click();
   await expect(page.locator('#run-summary')).toContainText('4 members · 5 joints · 2,100 USD');
+  await expect(page.locator('#run-summary')).toContainText('Settled for 3 s at 120 Hz.');
+  await expect(page.locator('#run-summary')).toContainText('Ground support reaction:');
+  await expect(page.locator('#run-summary')).toContainText('Maximum joint drift:');
+  await expect(page.locator('#run-summary')).toContainText('Maximum connection utilization:');
 });
 
 test('builds, decorates and edits a valid house when index.html is opened directly', async ({ page }) => {
@@ -177,7 +181,7 @@ test('builds, decorates and edits a valid house when index.html is opened direct
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(cost).toHaveText('3,610 USD');
   await start.click();
-  await expect(page.getByRole('heading', { name: 'House ready for testing' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gravity settling complete' })).toBeVisible();
   await expect(page.locator('#run-summary')).toContainText('6 members · 9 joints');
   await page.getByRole('button', { name: 'Edit House' }).click();
   await expect(cost).toHaveText('3,610 USD');

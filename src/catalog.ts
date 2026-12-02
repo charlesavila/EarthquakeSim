@@ -1,7 +1,7 @@
 import catalog from '../game-data/catalog.json';
 import { INCHES_PER_FOOT } from './viewport';
 
-export const { parts } = catalog;
+export const { parts, connectionPresets } = catalog;
 export type PartId = keyof typeof parts;
 type Part = (typeof catalog.parts)[PartId];
 type Geometry = Part['geometry'];

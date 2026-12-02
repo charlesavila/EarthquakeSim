@@ -9,8 +9,10 @@ import { changeMemberMaterial, containsPoint, emptyHouse, FIGURE_ID, finishIssue
   reshapeMember, validateHouse, worldToLocal } from './house';
 import type { House, Issue, Member, Point, Rotation } from './house';
 import { figureAt, finishAt, memberAt, objectAt, placementHandle } from './placement';
+import { createHousePhysics, settlePhysicsUnderGravity } from './physics';
 import { resizeHandles, resizeWithKey, resizeWithSnap } from './resize';
 import type { ResizeEdge } from './resize';
+import { createRunFlow } from './run-flow';
 import type { Phase } from './run-flow';
 import { gridFt, groundFt, mountScene } from './scene';
 import { createViewport, INCHES_PER_FOOT } from './viewport';
@@ -513,6 +515,8 @@ document.getElementById('ground-elevation')!.textContent = `${groundFt} ft`;
 
 function showPhase(next: Phase) {
   phase = next;
+  if (phase === 'preparing') runTitle.textContent = 'Preparing gravity test';
+  if (phase === 'simulating') runTitle.textContent = 'Settling under gravity';
   const editing = phase === 'editing';
   workspace.dataset.phase = phase;
   editor.hidden = !editing;
@@ -526,15 +530,43 @@ function showPhase(next: Phase) {
   refreshPreview();
 }
 
+const runFlow = createRunFlow(showPhase);
+
 startTest.addEventListener('click', () => {
   issue = validateHouse(house);
   if (issue) {
     render();
     return;
   }
-  runTitle.textContent = 'House ready for testing';
-  runSummary.textContent = `${Object.keys(house.members).length} members · ${house.joints.length} joints · ${costLabel(houseCost(house))} · ${magnitude.selectedOptions[0].text}. The design passed construction checks. Earthquake simulation comes in a later stage.`;
-  showPhase('preparing');
+  const design = structuredClone(house);
+  let simulation: ReturnType<typeof createHousePhysics>;
+  runSummary.textContent = 'Preparing the physics model from the editable house.';
+  void runFlow.start({
+    async prepare() {
+      simulation = createHousePhysics(design);
+    },
+    async simulate() {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const result = settlePhysicsUnderGravity(simulation);
+      const status = result.failureReasons.length ? 'Self-weight failure' : 'Gravity settling complete';
+      runTitle.textContent = status;
+      const summary = [
+        `${result.totalMemberCount} members · ${design.joints.length} joints · ${costLabel(houseCost(design))}`,
+        `Settled for ${number.format(result.durationS)} s at ${rules.physics.stepsPerSecond} Hz.`,
+        `Ground support reaction: ${number.format(result.groundSupportReactionLbf)} lbf.`,
+        `Maximum joint drift: ${number.format(result.maximumJointDriftIn)} in.`,
+        `Maximum connection utilization: ${number.format(result.maximumConnectionUtilization * 100)}%.`,
+      ];
+      if (result.failureReasons.length) summary.push(...result.failureReasons);
+      else summary.push('The structure supported its own weight. Earthquake loading is added in Stage E.');
+      runSummary.textContent = summary.join(' ');
+    },
+  }).catch((error: unknown) => {
+    const reason = error instanceof Error ? error.message : 'Unknown physics error.';
+    runTitle.textContent = 'Physics test stopped';
+    runSummary.textContent = `The simulation stopped: ${reason} The editable design is preserved. Choose Edit House to return.`;
+    showPhase('results');
+  });
 });
 editHouse.addEventListener('click', () => showPhase('editing'));
 

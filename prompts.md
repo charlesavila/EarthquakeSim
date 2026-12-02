@@ -76,3 +76,10 @@
 - Asked: Let ceilings connect to any wall heads beneath them and provide grid-pattern connections for walls placed on top, the same way floors work.
 - Changed: Added ceiling underside wall bearings and top-surface grid bearings, configured ceiling-to-wall joints, updated placement guidance, and added focused unit/browser checks and material-library instructions.
 - Worked: Stage A validation, all 24 unit tests, production typecheck/build, and the ceiling-specific browser checks passed. The full browser suite has one failure in a separate wall-move case.
+
+## Request to build Stage D
+
+- Entered by: Charles (from git config user.name).
+- Asked: Build Stage D from the project plan.
+- Changed: Added a Planck.js physics adapter with a customary-to-SI conversion boundary, gravity settling and joint reaction/utilization reporting, catalog-driven weld presets, solver and drift guards, and focused mechanical tests. Connected Start Test to the gravity run, documented the physics model and conversion rules, added report assertions to a browser test, and regenerated the standalone editor bundle.
+- Worked: Stage A validation passed, all 30 unit tests passed, and the production typecheck/build passed. The gravity-report browser scenario and the ceiling cases passed. The full browser suite has one known pre-existing wall-move failure: Start Test remains disabled after the test moves a wall with ArrowRight.

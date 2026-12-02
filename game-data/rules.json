@@ -26,6 +26,9 @@
   "physics": {
     "gravityFtPerS2": 32.174,
     "stepsPerSecond": 120,
+    "velocityIterations": 16,
+    "positionIterations": 8,
+    "maxJointDriftIn": 12,
     "initialSettlingS": 3,
     "connectionFailure": { "utilizationRatio": 1, "continuousOverloadS": 0.05 }
   },
