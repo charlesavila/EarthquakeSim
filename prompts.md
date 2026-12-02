@@ -63,3 +63,9 @@
 - Charles asked for drag arrows to resize foundations, floors, walls, and roofs and to place walls anywhere along a floor.
 - Added resize arrows for horizontal spans and for slab thickness, wall height, and roof rise. Added floor-surface joints and updated geometry, connection validation, material weight, pricing, and the offline bundle.
 - All executable Stage A through Stage C checks passed. The browser test dragged each requested part to a custom size from the local file, snapped the floor to the resized slab, connected walls between the original sockets, and passed construction review after placing the figure.
+
+## Request for grid-snapped resizing and multi-wall floor supports
+
+- Charles asked for resize arrows and wall placement to snap to the grid, visible snap circles on the foundation and floor, and a floor that can connect to all wall heads underneath it.
+- Changed resize handles to snap to world grid lines and added snap circles and grid-aligned wall bearings on both deck types. Added explicit underside joints for supporting walls across a floor’s span, with at least two anchored wall bearings required for a floor on walls.
+- All executable Stage A through Stage C checks passed. Browser tests verified visible snap circles, off-grid drags snapping into alignment, and all five wall-to-floor joints in a house opened directly from `index.html`.

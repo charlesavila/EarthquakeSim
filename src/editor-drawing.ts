@@ -1,6 +1,6 @@
 import rules from '../game-data/rules.json';
 import { parts } from './catalog';
-import { FIGURE_ID, finishOutline, jointPoint, outline, sockets } from './house';
+import { deckSnapPoints, FIGURE_ID, finishOutline, jointPoint, outline, sockets } from './house';
 import type { Figure, House, Point } from './house';
 
 type Project = (point: Point) => { x: number; y: number };
@@ -66,10 +66,10 @@ function stickFigure(context: CanvasRenderingContext2D, project: Project, figure
   context.stroke();
 }
 
-function marker(context: CanvasRenderingContext2D, project: Project, point: Point, color: string, r: number) {
+function marker(context: CanvasRenderingContext2D, project: Project, point: Point, color: string, r: number, open = false) {
   const { x, y } = project(point);
-  context.fillStyle = color;
-  context.strokeStyle = '#fffbe9';
+  context.fillStyle = open ? '#fffbe9' : color;
+  context.strokeStyle = open ? color : '#fffbe9';
   context.lineWidth = 1;
   context.beginPath();
   context.arc(x, y, r, 0, Math.PI * 2);
@@ -107,7 +107,16 @@ export function drawHouse(context: CanvasRenderingContext2D, project: Project, h
 
   for (const member of Object.values(house.members)) {
     if (member.rotationDeg) continue;
-    for (const support of sockets(member, 'supports')) marker(context, project, support.point, '#9a8052', 2.6);
+    const top = deckSnapPoints(member, 'top');
+    for (const point of top) marker(context, project, point, '#456652', 3, true);
+    if (parts[member.part].category === 'floor') {
+      for (const point of deckSnapPoints(member, 'bottom')) marker(context, project, point, '#456652', 2.6, true);
+    }
+    for (const support of sockets(member, 'supports')) {
+      if (!top.some(([x, y]) => x === support.point[0] && y === support.point[1])) {
+        marker(context, project, support.point, '#9a8052', 2.6);
+      }
+    }
   }
   for (const joint of house.joints) marker(context, project, jointPoint(house, joint), '#276d50', 4);
 

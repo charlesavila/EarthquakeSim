@@ -31,14 +31,32 @@ async function dragArrow(page: Page, label: string, dxIn: number, dyIn: number) 
   await page.mouse.up();
 }
 
+async function expectSnapCircles(page: Page, heightIn: number) {
+  await page.getByRole('heading', { name: 'Construction site' }).hover();
+  const site = page.locator('#site-canvas');
+  const { width, height } = (await site.boundingBox())!;
+  const viewport = createViewport(width, height, rules.editor.playableBoundsFt);
+  const points = Array.from({ length: 13 }, (_, index) => viewport.toScreen(index, heightIn / INCHES_PER_FOOT));
+  await expect.poll(() => site.evaluate((canvas: HTMLCanvasElement, samples) => {
+    const rect = canvas.getBoundingClientRect();
+    const context = canvas.getContext('2d')!;
+    return samples.every(({ x, y }) => {
+      const pixelX = Math.floor(x * canvas.width / rect.width);
+      const pixelY = Math.floor(y * canvas.height / rect.height);
+      const [red, green, blue] = context.getImageData(pixelX, pixelY, 1, 1).data;
+      return red >= 253 && green >= 249 && blue >= 231;
+    });
+  }, points)).toBe(true);
+}
+
 test('resizes the foundation, floor, walls and roof from the local file', async ({ page }) => {
   await page.route(/^https?:/, (route) => route.abort());
   await page.goto(new URL('../../index.html', import.meta.url).href);
   const dimensions = page.locator('#part-dimensions');
   await build(page, 'Foundation', 72, 0);
   await siteClick(page, 72, 6);
-  await dragArrow(page, 'Resize right edge', 48, 0);
-  await dragArrow(page, 'Resize foundation thickness', 0, 12);
+  await dragArrow(page, 'Resize right edge', 45, 0);
+  await dragArrow(page, 'Resize foundation thickness', 0, 9);
   await expect(dimensions).toHaveText('204 in × 24 in × 96 in');
   await expect(page.locator('#house-cost')).toHaveText('2,353.85 USD');
 
@@ -47,26 +65,42 @@ test('resizes the foundation, floor, walls and roof from the local file', async 
   await dragArrow(page, 'Resize right edge', 46, 0);
   await expect(dimensions).toHaveText('204 in × 8 in × 96 in');
 
-  await build(page, 'Wall', 24, 32);
-  await siteClick(page, 180, 32);
+  await build(page, 'Wall', 26, 32);
+  await siteClick(page, 178, 32);
   await siteClick(page, 24, 60);
   await dragArrow(page, 'Resize wall height', 0, 24);
-  await expect(dimensions).toHaveText('3.5 in × 120 in × 96 in');
+  await expect(dimensions).toHaveText('3.5 in × 124 in × 96 in');
   await siteClick(page, 180, 60);
   await dragArrow(page, 'Resize wall height', 0, 24);
 
-  await build(page, 'Roof', 96, 152);
+  await build(page, 'Roof', 96, 156);
   await siteClick(page, 96, 172);
   await dragArrow(page, 'Resize right edge', 12, 0);
-  await dragArrow(page, 'Resize roof rise', 0, 24);
+  await dragArrow(page, 'Resize roof rise', 0, 21);
   await expect(dimensions).toContainText('156 in eave span · 72 in rise');
   await page.getByRole('button', { name: 'Resize roof rise' }).press('ArrowUp');
-  await expect(dimensions).toContainText('73 in rise');
+  await expect(dimensions).toContainText('84 in rise');
 
   await page.getByRole('button', { name: 'Place figure' }).click();
   await siteClick(page, 96, 70);
   await page.getByRole('button', { name: 'Start Test' }).click();
   await expect(page.locator('#run-summary')).toContainText('5 members · 7 joints');
+});
+
+test('an upper floor joins all five walls within its span', async ({ page }) => {
+  await page.route(/^https?:/, (route) => route.abort());
+  await page.goto(new URL('../../index.html', import.meta.url).href);
+  await build(page, 'Foundation', 72, 0);
+  await expectSnapCircles(page, 12);
+  await build(page, 'Floor', 72, 12);
+  await expectSnapCircles(page, 20);
+  await page.getByRole('button', { name: 'Wall', exact: true }).click();
+  for (const x of [13, 34, 61, 83, 105]) await siteClick(page, x, 21);
+  await build(page, 'Floor', 72, 113);
+  await page.getByRole('button', { name: 'Place figure' }).click();
+  await siteClick(page, 24, 65);
+  await page.getByRole('button', { name: 'Start Test' }).click();
+  await expect(page.locator('#run-summary')).toContainText('8 members · 13 joints');
 });
 
 test('walls snap to the foundation sockets and the slab works as the ground floor', async ({ page }) => {

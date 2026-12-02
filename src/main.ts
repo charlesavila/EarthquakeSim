@@ -9,7 +9,7 @@ import { changeMemberMaterial, containsPoint, emptyHouse, FIGURE_ID, finishIssue
   reshapeMember, validateHouse, worldToLocal } from './house';
 import type { House, Issue, Member, Point, Rotation } from './house';
 import { figureAt, finishAt, memberAt, objectAt, placementHandle } from './placement';
-import { resizeHandles, resizeWithSnap } from './resize';
+import { resizeHandles, resizeWithKey, resizeWithSnap } from './resize';
 import type { ResizeEdge } from './resize';
 import type { Phase } from './run-flow';
 import { gridFt, groundFt, mountScene } from './scene';
@@ -60,7 +60,6 @@ let tool: Tool = 'build';
 let phase: Phase = 'editing';
 let selection: string | undefined;
 let pointer: Point | undefined;
-let preciseWall = false;
 let preview: Preview | undefined;
 let message: Issue | undefined;
 let buildRotation: Rotation = 0;
@@ -150,7 +149,7 @@ function memberPreview(id: string, candidate: Member): Preview {
   return { next, ghost: { ...ghost, joints } };
 }
 
-function previewAt(point: Point, precise = preciseWall): Preview | undefined {
+function previewAt(point: Point): Preview | undefined {
   if (tool === 'select') return undefined;
   if (tool === 'figure' || (tool === 'move' && selection === FIGURE_ID)) {
     const figure = figureAt(house, point);
@@ -163,7 +162,7 @@ function previewAt(point: Point, precise = preciseWall): Preview | undefined {
   const part = active?.part ?? currentPart();
   if (isMemberPart(part)) {
     const rotation = moving ? house.members[moving]?.rotationDeg ?? 0 : buildRotation;
-    return memberPreview(id, memberAt(house, id, part, rotation, point, moving ? house.members[moving]?.dimensions : undefined, precise));
+    return memberPreview(id, memberAt(house, id, part, rotation, point, moving ? house.members[moving]?.dimensions : undefined));
   }
   const finish = finishAt(house, part, point);
   if (!finish) return { issue: { message: `Choose a ${parts[part].hostCategory} for this finish.` } };
@@ -182,7 +181,7 @@ const toolHints: Record<Tool, string> = {
 function refreshPreview() {
   preview = pointer && phase === 'editing' ? previewAt(pointer) : undefined;
   const hint = tool === 'build' && category === 'wall'
-    ? 'Click a foundation socket or anywhere along the top of a floor.'
+    ? 'Click a grid snap circle along the top of a foundation or floor.'
     : tool === 'select' && selectedMember() ? 'Drag the arrows to resize the selected part.' : toolHints[tool];
   const sizeIssue = resizeDrag?.result?.issue;
   const text = sizeIssue?.message ?? (resizeDrag ? 'Release the arrow to apply. Escape cancels.' : message?.message ?? preview?.issue?.message ?? hint);
@@ -333,7 +332,7 @@ for (const button of resizeButtons) {
       drag.draft = drag.member;
       drag.result = undefined;
     } else {
-      drag.draft = resizeWithSnap(house, drag.id, drag.member, drag.edge, delta, event.shiftKey);
+      drag.draft = resizeWithSnap(drag.member, drag.edge, delta);
       drag.result = reshapeMember(house, drag.id, drag.draft);
     }
     showPart(drag.result?.house?.members[drag.id]);
@@ -359,8 +358,7 @@ for (const button of resizeButtons) {
     event.preventDefault();
     event.stopPropagation();
     const direction = event.key === increase ? 1 : -1;
-    const delta = direction * (member.rotationDeg ? -1 : 1) * (event.shiftKey ? gridIn : 1);
-    const result = reshapeMember(house, selection, resizeWithSnap(house, selection, member, edge, delta, true));
+    const result = reshapeMember(house, selection, resizeWithKey(member, edge, direction));
     if (result.house) updateHouse(result.house);
     else {
       message = result.issue;
@@ -417,7 +415,6 @@ deleteButton.addEventListener('click', deleteSelection);
 canvas.addEventListener('pointermove', (event) => {
   if (phase !== 'editing') return;
   pointer = pointerIn(event);
-  preciseWall = event.shiftKey;
   message = undefined;
   refreshPreview();
 });
@@ -428,7 +425,6 @@ canvas.addEventListener('pointerleave', () => {
 canvas.addEventListener('click', (event) => {
   if (phase !== 'editing') return;
   pointer = pointerIn(event);
-  preciseWall = event.shiftKey;
   let hit = objectAt(house, pointer);
   if (hit && house.finishes[hit]?.part === 'asphalt-roof-finish') hit = house.finishes[hit].host;
   if (tool === 'select') {
@@ -474,7 +470,7 @@ workspace.addEventListener('keydown', (event) => {
     event.preventDefault();
     const [dx, dy] = nudge[event.key];
     tool = 'move';
-    const candidate = previewAt([handle[0] + dx, handle[1] + dy], event.shiftKey);
+    const candidate = previewAt([handle[0] + dx, handle[1] + dy]);
     tool = 'select';
     commitPreview(candidate);
   }

@@ -64,8 +64,8 @@
 
         <details class="editor-help">
           <summary>Construction help</summary>
-          <p>Start at the ground line with a foundation. Aim near the bottom center of wide parts. Walls snap to the foundation’s top sockets or anywhere along a floor’s top edge. Green dots mark joints.</p>
-          <p>Select a part and drag its arrows to resize it. Hold Shift to bypass nearby sockets. On a focused resize arrow, use the arrow keys to resize by 1 in.</p>
+          <p>Start at the ground line with a foundation. Snap walls to the circles along foundation and floor tops. Place a floor across wall heads at the same height to join each wall it spans.</p>
+          <p>Select a part and drag its arrows to snap its bearings, wall head, or roof peak to the grid. On a focused resize arrow, use the arrow keys to move to the next grid line.</p>
           <p>Windows and doors overlay the wall face and leave the framing intact. Upright walls connect to other parts. Select an object to move or delete it. Use the arrow keys to move it by one grid step, R to rotate a wall, or Escape to cancel placement.</p>
           <div class="reference-control">
             <label for="reference-house">Reference house</label>
@@ -98,6 +98,7 @@
         <footer class="scene-footer">
           <span class="ground-key" aria-hidden="true"></span>
           <span>Ground elevation <strong id="ground-elevation"></strong></span>
+          <span class="snap-key" aria-hidden="true"></span><span>Snap point</span>
           <span class="joint-key" aria-hidden="true"></span><span>Connected joint</span>
           <p id="placement-help" aria-live="polite"></p>
         </footer>

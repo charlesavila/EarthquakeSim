@@ -1,15 +1,10 @@
 import rules from '../game-data/rules.json';
 import { connectionPreset, parts } from './catalog';
 import type { FinishPartId, MemberPartId } from './catalog';
-import { containsPoint, figureFits, finishOutline, floorSurface, gridIn, groundIn, memberGeometry, outline, roomsOnFloor, sockets, supportedMembers, worldToLocal } from './house';
+import { containsPoint, deckSurface, figureFits, finishOutline, gridIn, groundIn, memberGeometry, outline, roomsOnFloor, snapToGrid, sockets, supportedMembers, worldToLocal } from './house';
 import type { Finish, House, Member, Point, Rotation } from './house';
 
 const snapDistanceIn = gridIn * 0.9;
-function snapGrid(value: number) {
-  const steps = Math.round(value / gridIn);
-  return steps === 0 ? 0 : steps * gridIn;
-}
-
 export function placementHandle(member: Member): Point {
   const { category } = parts[member.part];
   const geometry = memberGeometry(member);
@@ -19,11 +14,11 @@ export function placementHandle(member: Member): Point {
 }
 
 export function memberAt(house: House, id: string, part: MemberPartId, rotationDeg: Rotation, pointer: Point,
-  dimensions?: Member['dimensions'], preciseWall = false): Member {
+  dimensions?: Member['dimensions']): Member {
   const basis = { part, originIn: [0, 0], rotationDeg, dimensions } satisfies Member;
   const [pivotX, pivotY] = placementHandle(basis);
   const raw: Point = [pointer[0] - pivotX, pointer[1] - pivotY];
-  const grid: Point = [snapGrid(raw[0]), snapGrid(raw[1])];
+  const grid: Point = [snapToGrid(raw[0]), snapToGrid(raw[1])];
   if (rotationDeg) return { ...basis, originIn: grid };
   if (parts[part].category === 'foundation' && Math.abs(raw[1] - groundIn) <= snapDistanceIn) {
     return { ...basis, originIn: [grid[0], groundIn] };
@@ -49,17 +44,17 @@ export function memberAt(house: House, id: string, part: MemberPartId, rotationD
   for (const [otherId, existing] of Object.entries(house.members)) {
     if (otherId === id || existing.rotationDeg) continue;
     const existingCategory = parts[existing.part].category;
+    const wallDeck = category === 'wall' ? deckSurface(existing) : undefined;
+    const wallGridX = wallDeck && grid[0] >= wallDeck.left && grid[0] <= wallDeck.right ? grid[0] : undefined;
     if (connectionPreset(existingCategory, part)) {
       const supports = sockets(existing, 'supports');
-      const surface = category === 'wall' ? floorSurface(existing) : undefined;
-      const closeToSocket = supports.some(({ point, name }) => Math.abs(point[0] - raw[0]) <= 4
-        && free(otherId, name, 'support'));
-      if (surface && (preciseWall || !closeToSocket) && raw[0] >= surface.left && raw[0] <= surface.right) {
-        const x = Math.max(surface.left, Math.min(surface.right, Math.round(raw[0])));
-        offer([x, surface.y], [0, 0]);
-      } else for (const support of supports) {
-        if (!free(otherId, support.name, 'support')) continue;
-        for (const seat of sockets(basis, 'seats')) offer(support.point, seat.point);
+      if (wallDeck) {
+        if (wallGridX !== undefined) offer([wallGridX, wallDeck.top], [0, 0]);
+      } else if (category !== 'floor' || existingCategory !== 'wall') {
+        for (const support of supports) {
+          if (!free(otherId, support.name, 'support')) continue;
+          for (const seat of sockets(basis, 'seats')) offer(support.point, seat.point);
+        }
       }
       if (category === 'floor' || category === 'ceiling' || category === 'roof') {
         for (const { point: [x, y] } of supports) {
@@ -73,6 +68,10 @@ export function memberAt(house: House, id: string, part: MemberPartId, rotationD
       }
     }
     if (connectionPreset(parts[part].category, existing.part)) {
+      if (wallDeck && wallGridX !== undefined && existingCategory === 'floor') {
+        offer([wallGridX, wallDeck.bottom], sockets(basis, 'supports')[0].point);
+        continue;
+      }
       for (const seat of sockets(existing, 'seats')) {
         if (!free(otherId, seat.name, 'seat')) continue;
         for (const support of sockets(basis, 'supports')) offer(seat.point, support.point);
@@ -97,8 +96,8 @@ export function finishAt(house: House, part: FinishPartId, pointer: Point): Fini
     if (!('heightIn' in geometry) || Math.abs(x) > geometry.depthIn / 2 || y < 0 || y > geometry.heightIn) continue;
     if (Math.abs(x) >= distance) continue;
     distance = Math.abs(x);
-    const u = snapGrid(x + (geometry.depthIn - definition.geometry.widthIn) / 2);
-    const baseY = part === 'wood-door' ? 0 : snapGrid(y - definition.geometry.heightIn / 2);
+    const u = snapToGrid(x + (geometry.depthIn - definition.geometry.widthIn) / 2);
+    const baseY = part === 'wood-door' ? 0 : snapToGrid(y - definition.geometry.heightIn / 2);
     best = { part, host: id, wallFaceOriginIn: [u, baseY] };
   }
   return best;
@@ -112,7 +111,7 @@ export function figureAt(house: House, pointer: Point) {
     for (const room of roomsOnFloor(house, id, supported)) {
       if (pointer[1] < room.floorY - gridIn / 4 || pointer[1] > room.ceilingY || room.floorY <= highest) continue;
       if (!figureFits(room, [pointer[0], room.floorY])) continue;
-      const gridFeet: Point = [snapGrid(pointer[0]), room.floorY];
+      const gridFeet: Point = [snapToGrid(pointer[0]), room.floorY];
       highest = room.floorY;
       placement = { floor: id, feetIn: figureFits(room, gridFeet) ? gridFeet : [pointer[0], room.floorY] };
     }
