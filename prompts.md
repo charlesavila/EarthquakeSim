@@ -21,3 +21,9 @@
 - Clarified: Charles selected educational structural physics with calculated forces and failures, a balanced points penalty for construction cost, and proposed testable house pass/fail and figure-survival rules.
 - Changed: Pulled the repository and reread AGENTS.md and the saved spec.md. Located and read the unsaved VS Code specification draft for this exact workspace. Wrote plan.md with eight implementation stages, stage deliverables and user walkthroughs, completion criteria, a proposed technical approach, customary-unit rules, earthquake settings, score examples, outcome rules, and a validation register. Updated this prompt history. Left spec.md and application source unchanged.
 - Worked: The requested plan is written. Documentation checks confirmed stage completeness, consistent score and force/moment arithmetic, and the absence of placeholders and whitespace errors. The specification draft has no prewritten validation cases and there is no application to run yet; application validation cases are explicitly proposed for later implementation. The requirements still need to be saved from the editor into spec.md before implementation.
+
+## Request to build Stage A
+
+- Charles entered the request to read `AGENTS.md`, `spec.md`, and `plan.md`, then build Stage A.
+- Pulled the repository, reconciled the saved specification with the plan, and added the part catalog, rule settings, five reference designs, a load-path sketch, and the validation register. Added a Python validation command and linked the walkthrough from the plan.
+- All executable Stage A checks passed. The catalog prices and weights, reference geometry and anchoring, finish placement, and scoring matched the expected results. Browser and physics cases remain pending their implementation stages.

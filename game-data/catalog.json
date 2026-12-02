@@ -1,0 +1,160 @@
+{
+  "weightDensityLbfPerFt3": {
+    "softwood": 35,
+    "plywood": 36,
+    "reinforced-concrete": 150
+  },
+  "lumberStock": {
+    "two-by-four": { "nominalIn": [2, 4], "actualIn": [1.5, 3.5] },
+    "two-by-six": { "nominalIn": [2, 6], "actualIn": [1.5, 5.5] },
+    "two-by-eight": { "nominalIn": [2, 8], "actualIn": [1.5, 7.25] }
+  },
+  "parts": {
+    "concrete-foundation": {
+      "name": "Reinforced concrete foundation",
+      "category": "foundation",
+      "material": "reinforced-concrete",
+      "color": "#8e9696",
+      "priceUsdPerPlacement": 900,
+      "geometry": { "shape": "rectangle", "xMinIn": -6, "widthIn": 156, "heightIn": 12, "depthIn": 96 },
+      "weight": { "solidMaterial": "reinforced-concrete" },
+      "seats": { "ground-center": [72, 0] },
+      "supports": { "left-top": [0, 12], "right-top": [144, 12] },
+      "loadAxis": "x"
+    },
+    "lumber-floor": {
+      "name": "Lumber and plywood floor",
+      "category": "floor",
+      "material": "lumber",
+      "color": "#a67249",
+      "priceUsdPerPlacement": 460,
+      "geometry": { "shape": "rectangle", "xMinIn": -6, "widthIn": 156, "heightIn": 8, "depthIn": 96 },
+      "weight": {
+        "framing": [{ "stock": "two-by-eight", "count": 7, "lengthIn": 156 }],
+        "plywoodThicknessIn": 0.75
+      },
+      "seats": { "left-bottom": [0, 0], "right-bottom": [144, 0] },
+      "supports": { "left-top": [0, 8], "right-top": [144, 8] },
+      "loadAxis": "x"
+    },
+    "concrete-floor": {
+      "name": "Reinforced concrete floor",
+      "category": "floor",
+      "material": "reinforced-concrete",
+      "color": "#a6adad",
+      "priceUsdPerPlacement": 760,
+      "geometry": { "shape": "rectangle", "xMinIn": -6, "widthIn": 156, "heightIn": 6, "depthIn": 96 },
+      "weight": { "solidMaterial": "reinforced-concrete" },
+      "seats": { "left-bottom": [0, 0], "right-bottom": [144, 0] },
+      "supports": { "left-top": [0, 6], "right-top": [144, 6] },
+      "loadAxis": "x"
+    },
+    "lumber-wall": {
+      "name": "Dimensioned lumber wall",
+      "category": "wall",
+      "material": "lumber",
+      "color": "#c29364",
+      "priceUsdPerPlacement": 280,
+      "geometry": { "shape": "rectangle", "xMinIn": -1.75, "widthIn": 3.5, "heightIn": 96, "depthIn": 96 },
+      "weight": {
+        "framing": [
+          { "stock": "two-by-four", "count": 7, "lengthIn": 93 },
+          { "stock": "two-by-four", "count": 2, "lengthIn": 96 }
+        ]
+      },
+      "seats": { "base": [0, 0] },
+      "supports": { "head": [0, 96] },
+      "loadAxis": "y"
+    },
+    "concrete-wall": {
+      "name": "Reinforced concrete wall",
+      "category": "wall",
+      "material": "reinforced-concrete",
+      "color": "#b3b8b5",
+      "priceUsdPerPlacement": 580,
+      "geometry": { "shape": "rectangle", "xMinIn": -3, "widthIn": 6, "heightIn": 96, "depthIn": 96 },
+      "weight": { "solidMaterial": "reinforced-concrete" },
+      "seats": { "base": [0, 0] },
+      "supports": { "head": [0, 96] },
+      "loadAxis": "y"
+    },
+    "lumber-ceiling": {
+      "name": "Dimensioned lumber ceiling",
+      "category": "ceiling",
+      "material": "lumber",
+      "color": "#d0ad83",
+      "priceUsdPerPlacement": 315,
+      "geometry": { "shape": "rectangle", "xMinIn": -6, "widthIn": 156, "heightIn": 5.5, "depthIn": 96 },
+      "weight": { "framing": [{ "stock": "two-by-six", "count": 7, "lengthIn": 156 }] },
+      "seats": { "left-bottom": [0, 0], "right-bottom": [144, 0] },
+      "supports": { "left-top": [0, 5.5], "right-top": [144, 5.5] },
+      "loadAxis": "x"
+    },
+    "lumber-gable-roof": {
+      "name": "Dimensioned lumber gable roof",
+      "category": "roof",
+      "material": "lumber",
+      "color": "#815246",
+      "priceUsdPerPlacement": 640,
+      "geometry": { "shape": "gable", "widthIn": 144, "riseIn": 48, "depthIn": 96 },
+      "weight": {
+        "framing": [
+          { "stock": "two-by-six", "count": 14, "lengthFrom": "slope" },
+          { "stock": "two-by-six", "count": 7, "lengthIn": 144 }
+        ]
+      },
+      "seats": { "left-eave": [0, 0], "right-eave": [144, 0] },
+      "supports": {},
+      "loadAxis": "x"
+    },
+    "glass-window": {
+      "name": "Glass window",
+      "category": "window",
+      "material": "glass",
+      "color": "#85bfcf",
+      "priceUsdPerPlacement": 130,
+      "geometry": { "shape": "wall-finish", "widthIn": 36, "heightIn": 36 },
+      "weight": { "fixedLbf": 45 },
+      "hostCategory": "wall"
+    },
+    "wood-door": {
+      "name": "Wood door",
+      "category": "door",
+      "material": "wood",
+      "color": "#875939",
+      "priceUsdPerPlacement": 190,
+      "geometry": { "shape": "wall-finish", "widthIn": 36, "heightIn": 80 },
+      "weight": { "fixedLbf": 70 },
+      "hostCategory": "wall"
+    },
+    "asphalt-roof-finish": {
+      "name": "Asphalt shingle finish",
+      "category": "roof-finish",
+      "material": "asphalt-shingles",
+      "color": "#564a4b",
+      "priceUsdPerPlacement": 245,
+      "geometry": { "shape": "full-roof-finish" },
+      "weight": { "hostSurfaceLbfPerFt2": 2.5 },
+      "hostCategory": "roof"
+    }
+  },
+  "connectionInterfaces": [
+    { "from": "ground", "to": "foundation", "presetForSeatedMaterial": { "reinforced-concrete": "ground-anchor" } },
+    { "from": "foundation", "to": "floor", "presetForSeatedMaterial": { "lumber": "lumber-bearing", "reinforced-concrete": "concrete-bearing" } },
+    { "from": "floor", "to": "wall", "presetForSeatedMaterial": { "lumber": "lumber-wall-base", "reinforced-concrete": "concrete-wall-base" }, "referenceOverride": "weak-wall-base" },
+    { "from": "wall", "to": "floor", "presetForSeatedMaterial": { "lumber": "lumber-bearing", "reinforced-concrete": "concrete-bearing" } },
+    { "from": "wall", "to": "ceiling", "presetForSeatedMaterial": { "lumber": "lumber-bearing" } },
+    { "from": "wall", "to": "roof", "presetForSeatedMaterial": { "lumber": "roof-tie" }, "referenceOverride": "weak-roof-tie" },
+    { "from": "ceiling", "to": "roof", "presetForSeatedMaterial": { "lumber": "roof-tie" }, "referenceOverride": "weak-roof-tie" }
+  ],
+  "connectionPresets": {
+    "ground-anchor": { "axialLbf": 35000, "shearLbf": 45000, "momentLbfFt": 250000, "frequencyHz": 0, "dampingRatio": 0 },
+    "lumber-bearing": { "axialLbf": 14000, "shearLbf": 11000, "momentLbfFt": 20000, "frequencyHz": 8, "dampingRatio": 0.7 },
+    "concrete-bearing": { "axialLbf": 26000, "shearLbf": 22000, "momentLbfFt": 36000, "frequencyHz": 10, "dampingRatio": 0.7 },
+    "lumber-wall-base": { "axialLbf": 12000, "shearLbf": 10000, "momentLbfFt": 18000, "frequencyHz": 8, "dampingRatio": 0.7 },
+    "concrete-wall-base": { "axialLbf": 24000, "shearLbf": 18000, "momentLbfFt": 30000, "frequencyHz": 10, "dampingRatio": 0.7 },
+    "roof-tie": { "axialLbf": 8000, "shearLbf": 8000, "momentLbfFt": 12000, "frequencyHz": 7, "dampingRatio": 0.7 },
+    "weak-wall-base": { "axialLbf": 2100, "shearLbf": 240, "momentLbfFt": 2200, "frequencyHz": 4, "dampingRatio": 0.65 },
+    "weak-roof-tie": { "axialLbf": 120, "shearLbf": 350, "momentLbfFt": 800, "frequencyHz": 4, "dampingRatio": 0.65 }
+  }
+}

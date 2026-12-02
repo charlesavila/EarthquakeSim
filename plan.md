@@ -6,7 +6,7 @@ Build the web game described in `spec.md`: construct a house in a two-dimensiona
 
 The working title from the specification is **Super epic mega ultra house construction natural disaster survival game**.
 
-This document plans the work. Application implementation is a separate, later request. It covers the editor, structural behavior, earthquake animation, scoring, presentation, and testing.
+This document plans the editor, structural behavior, earthquake animation, scoring, presentation, and testing. The Stage A specification and data are now in the repository.
 
 ### Confirmed decisions
 
@@ -17,9 +17,9 @@ This document plans the work. Application implementation is a separate, later re
 
 ### Requirements source and proposed defaults
 
-At planning time, the saved `spec.md` was empty, but its requirements were available in VS Code's unsaved editor backup for this exact project. That draft is the requirements source for this plan. Preserve and save that draft before implementation. It does not contain a separate list of validation cases; the validation register below proposes cases derived from its requirements.
+At planning time, the requirements were in an unsaved VS Code draft. The saved `spec.md` now includes those requirements and the Stage A validation register.
 
-The numerical settings below are proposed game defaults. They make the plan testable and will be recorded in the saved specification when implementation begins. They can be tuned deliberately, together with their expected test results.
+Stage A records the initial game settings in `spec.md` and `game-data/`. Update the expected test results when tuning the settings.
 
 - Start with a desktop browser and mouse-driven construction, with keyboard access to controls and selected objects.
 - Keep the first version in the browser, with the editable house retained in memory between tests. A server is unnecessary for the described game.
@@ -68,6 +68,8 @@ Use Vitest for meaningful calculation and simulation checks and Playwright for c
 We will review the part catalog and sketch the reference houses together. For each design, we should be able to explain what carries the load, where it connects to the ground, what it costs, and what a broken connection would change. We will hand-calculate the scoring example and check that every quantity has a label.
 
 **Complete when:** the saved specification, catalog definitions, game rules, and reference cases agree. Any remaining tuning choices have explicit initial values.
+
+The Stage A walkthrough and validation command are in the specification. [Stage A validation](spec.md#validation-cases)
 
 ## Stage B: Create the web shell and scene
 
@@ -245,7 +247,7 @@ Use a clean checkout, install the locked dependencies, and follow the setup inst
 
 ## Validation register
 
-The specification draft has no prewritten validation cases to rerun today. During implementation, add the approved versions of these cases to `spec.md` and rerun every currently executable specification case after each change. Cases that depend on unfinished stages must be marked pending with the missing prerequisite, rather than reported as passing.
+The specification contains the current validation cases, including the Stage A checks. Rerun every executable case after each change. Cases that depend on unfinished stages remain pending with their prerequisites. [Specification validation cases](spec.md#validation-cases)
 
 | Case | Test and expected result | First available |
 | --- | --- | --- |

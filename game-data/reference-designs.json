@@ -1,0 +1,135 @@
+{
+  "designs": {
+    "stable-anchored": {
+      "magnitude": 9,
+      "members": {
+        "foundation": { "part": "concrete-foundation", "originIn": [0, 0] },
+        "floor": { "part": "lumber-floor", "originIn": [0, 12] },
+        "left-wall": { "part": "lumber-wall", "originIn": [0, 20] },
+        "right-wall": { "part": "lumber-wall", "originIn": [144, 20] },
+        "ceiling": { "part": "lumber-ceiling", "originIn": [0, 116] },
+        "roof": { "part": "lumber-gable-roof", "originIn": [0, 121.5] }
+      },
+      "joints": [
+        { "support": ["ground"], "seat": ["foundation", "ground-center"] },
+        { "support": ["foundation", "left-top"], "seat": ["floor", "left-bottom"] },
+        { "support": ["foundation", "right-top"], "seat": ["floor", "right-bottom"] },
+        { "support": ["floor", "left-top"], "seat": ["left-wall", "base"] },
+        { "support": ["floor", "right-top"], "seat": ["right-wall", "base"] },
+        { "support": ["left-wall", "head"], "seat": ["ceiling", "left-bottom"] },
+        { "support": ["right-wall", "head"], "seat": ["ceiling", "right-bottom"] },
+        { "support": ["ceiling", "left-top"], "seat": ["roof", "left-eave"] },
+        { "support": ["ceiling", "right-top"], "seat": ["roof", "right-eave"] }
+      ],
+      "finishes": {},
+      "figure": { "floor": "floor", "feetIn": [72, 20] },
+      "expected": { "memberCount": 6, "finishCount": 0, "anchoredMemberCount": 6, "costUsd": 2875, "assemblyWeightLbf": 16807.17, "canStart": true }
+    },
+    "weak-connections": {
+      "magnitude": 9,
+      "members": {
+        "foundation": { "part": "concrete-foundation", "originIn": [0, 0] },
+        "floor": { "part": "lumber-floor", "originIn": [0, 12] },
+        "left-wall": { "part": "lumber-wall", "originIn": [0, 20] },
+        "right-wall": { "part": "lumber-wall", "originIn": [144, 20] },
+        "ceiling": { "part": "lumber-ceiling", "originIn": [0, 116] },
+        "roof": { "part": "lumber-gable-roof", "originIn": [0, 121.5] }
+      },
+      "joints": [
+        { "support": ["ground"], "seat": ["foundation", "ground-center"] },
+        { "support": ["foundation", "left-top"], "seat": ["floor", "left-bottom"] },
+        { "support": ["foundation", "right-top"], "seat": ["floor", "right-bottom"] },
+        { "support": ["floor", "left-top"], "seat": ["left-wall", "base"], "preset": "weak-wall-base" },
+        { "support": ["floor", "right-top"], "seat": ["right-wall", "base"], "preset": "weak-wall-base" },
+        { "support": ["left-wall", "head"], "seat": ["ceiling", "left-bottom"] },
+        { "support": ["right-wall", "head"], "seat": ["ceiling", "right-bottom"] },
+        { "support": ["ceiling", "left-top"], "seat": ["roof", "left-eave"] },
+        { "support": ["ceiling", "right-top"], "seat": ["roof", "right-eave"] }
+      ],
+      "finishes": {},
+      "figure": { "floor": "floor", "feetIn": [72, 20] },
+      "expected": { "memberCount": 6, "finishCount": 0, "anchoredMemberCount": 6, "costUsd": 2875, "assemblyWeightLbf": 16807.17, "canStart": true }
+    },
+    "unsupported": {
+      "magnitude": 9,
+      "members": {
+        "foundation": { "part": "concrete-foundation", "originIn": [0, 24] },
+        "floor": { "part": "lumber-floor", "originIn": [0, 36] },
+        "left-wall": { "part": "lumber-wall", "originIn": [0, 44] },
+        "right-wall": { "part": "lumber-wall", "originIn": [144, 44] },
+        "ceiling": { "part": "lumber-ceiling", "originIn": [0, 140] },
+        "roof": { "part": "lumber-gable-roof", "originIn": [0, 145.5] }
+      },
+      "joints": [
+        { "support": ["foundation", "left-top"], "seat": ["floor", "left-bottom"] },
+        { "support": ["foundation", "right-top"], "seat": ["floor", "right-bottom"] },
+        { "support": ["floor", "left-top"], "seat": ["left-wall", "base"] },
+        { "support": ["floor", "right-top"], "seat": ["right-wall", "base"] },
+        { "support": ["left-wall", "head"], "seat": ["ceiling", "left-bottom"] },
+        { "support": ["right-wall", "head"], "seat": ["ceiling", "right-bottom"] },
+        { "support": ["ceiling", "left-top"], "seat": ["roof", "left-eave"] },
+        { "support": ["ceiling", "right-top"], "seat": ["roof", "right-eave"] }
+      ],
+      "finishes": {},
+      "figure": { "floor": "floor", "feetIn": [72, 44] },
+      "expected": { "memberCount": 6, "finishCount": 0, "anchoredMemberCount": 0, "costUsd": 2875, "assemblyWeightLbf": 16807.17, "canStart": false }
+    },
+    "decorated": {
+      "magnitude": 9,
+      "members": {
+        "foundation": { "part": "concrete-foundation", "originIn": [0, 0] },
+        "floor": { "part": "lumber-floor", "originIn": [0, 12] },
+        "left-wall": { "part": "lumber-wall", "originIn": [0, 20] },
+        "right-wall": { "part": "lumber-wall", "originIn": [144, 20] },
+        "ceiling": { "part": "lumber-ceiling", "originIn": [0, 116] },
+        "roof": { "part": "lumber-gable-roof", "originIn": [0, 121.5] }
+      },
+      "joints": [
+        { "support": ["ground"], "seat": ["foundation", "ground-center"] },
+        { "support": ["foundation", "left-top"], "seat": ["floor", "left-bottom"] },
+        { "support": ["foundation", "right-top"], "seat": ["floor", "right-bottom"] },
+        { "support": ["floor", "left-top"], "seat": ["left-wall", "base"] },
+        { "support": ["floor", "right-top"], "seat": ["right-wall", "base"] },
+        { "support": ["left-wall", "head"], "seat": ["ceiling", "left-bottom"] },
+        { "support": ["right-wall", "head"], "seat": ["ceiling", "right-bottom"] },
+        { "support": ["ceiling", "left-top"], "seat": ["roof", "left-eave"] },
+        { "support": ["ceiling", "right-top"], "seat": ["roof", "right-eave"] }
+      ],
+      "finishes": {
+        "window": { "part": "glass-window", "host": "left-wall", "wallFaceOriginIn": [30, 36] },
+        "door": { "part": "wood-door", "host": "right-wall", "wallFaceOriginIn": [30, 0] },
+        "shingles": { "part": "asphalt-roof-finish", "host": "roof" }
+      },
+      "figure": { "floor": "floor", "feetIn": [72, 20] },
+      "expected": { "memberCount": 6, "finishCount": 3, "anchoredMemberCount": 6, "costUsd": 3440, "assemblyWeightLbf": 17210.61, "canStart": true }
+    },
+    "vulnerable-roof": {
+      "magnitude": 9,
+      "members": {
+        "foundation": { "part": "concrete-foundation", "originIn": [0, 0] },
+        "floor": { "part": "lumber-floor", "originIn": [0, 12] },
+        "left-wall": { "part": "lumber-wall", "originIn": [0, 20] },
+        "right-wall": { "part": "lumber-wall", "originIn": [144, 20] },
+        "roof": { "part": "lumber-gable-roof", "originIn": [0, 116] }
+      },
+      "joints": [
+        { "support": ["ground"], "seat": ["foundation", "ground-center"] },
+        { "support": ["foundation", "left-top"], "seat": ["floor", "left-bottom"] },
+        { "support": ["foundation", "right-top"], "seat": ["floor", "right-bottom"] },
+        { "support": ["floor", "left-top"], "seat": ["left-wall", "base"] },
+        { "support": ["floor", "right-top"], "seat": ["right-wall", "base"] },
+        { "support": ["left-wall", "head"], "seat": ["roof", "left-eave"], "preset": "weak-roof-tie" },
+        { "support": ["right-wall", "head"], "seat": ["roof", "right-eave"], "preset": "weak-roof-tie" }
+      ],
+      "finishes": {},
+      "figure": { "floor": "floor", "feetIn": [72, 20] },
+      "expected": { "memberCount": 5, "finishCount": 0, "anchoredMemberCount": 5, "costUsd": 2560, "assemblyWeightLbf": 16624.69, "canStart": true }
+    }
+  },
+  "scoringExamples": [
+    { "intactMembers": 10, "eligibleFinishes": 4, "originalCostUsd": 2000, "magnitude": 6, "expectedPoints": 600 },
+    { "intactMembers": 10, "eligibleFinishes": 4, "originalCostUsd": 3000, "magnitude": 6, "expectedPoints": 540 },
+    { "intactMembers": 8, "eligibleFinishes": 4, "originalCostUsd": 2000, "magnitude": 6, "expectedPoints": 480 },
+    { "intactMembers": 0, "eligibleFinishes": 0, "originalCostUsd": 137.5, "magnitude": 4, "expectedPoints": -6 }
+  ]
+}

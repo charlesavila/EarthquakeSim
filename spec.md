@@ -1,6 +1,4 @@
-# Your App's Name
-
-Super epic mega ultra house construction natural disaster survival game
+# Super epic mega ultra house construction natural disaster survival game
 
 ## Purpose
 
@@ -17,7 +15,7 @@ The user will use an editor to build the house. It will have a menu with differe
 
 ## Calculations
 
-Uses structural calculations in the physics simulation to find at what point the members break at the joints. Calculate the scoring based on (how many members of the house didn't break + the aesthetics(how many windows and doors and roofs and other finish objects) - the cost of the house)* magnitude of earthquake
+Uses structural calculations in the physics simulation to find at what point the members break at the joints. The score adds points for intact members and eligible finishes, subtracts a points penalty based on the original construction cost, then multiplies the result by earthquake magnitude.
 
 ## Outputs
 
@@ -29,4 +27,131 @@ It will have a simple clean menu with all the editor elements with a button that
 
 ## Out of scope
 
-Nothing in 3D. 
+The scene and simulation are two-dimensional.
+
+## Game catalog and units
+
+The desktop browser is the first target. The editable house stays in memory between tests. The catalog defines the available part/material combinations, game prices, dimensions, weight inputs, colors, snap points, and connection presets. The rules file holds the tuning values. [Catalog](game-data/catalog.json), [Rules](game-data/rules.json)
+
+Show units on every displayed quantity. Use ft or in for length, ft² for area, lbf for weight and force, lbf/ft³ for weight density, lbf·ft for moment, psi for stress, s for time, ft/s for speed, deg/s for angular speed, ft/s² for acceleration, lbf·s for impulse, Hz for frequency, and USD for cost. Label scores in points, item totals by what is counted, and magnitudes and ratios as dimensionless or as percentages when appropriate. Use a single conversion boundary for the physics engine. Mass in slugs is weight in lbf divided by game gravity of 32.174 ft/s². Screen pixels are rendering coordinates.
+
+| Part | Material | Size | Modeled weight (lbf) | Price (USD per placement) |
+| --- | --- | --- | ---: | ---: |
+| Foundation | Reinforced concrete | 156 in wide × 12 in high × 96 in deep | 15,600.00 | 900 |
+| Floor | Lumber and plywood | 156 in wide × 8 in high × 96 in deep | 474.53 | 460 |
+| Floor | Reinforced concrete | 156 in wide × 6 in high × 96 in deep | 7,800.00 | 760 |
+| Wall | Dimensioned lumber | 3.5 in thick × 96 in high × 96 in deep | 89.64 | 280 |
+| Wall | Reinforced concrete | 6 in thick × 96 in high × 96 in deep | 4,800.00 | 580 |
+| Ceiling | Dimensioned lumber | 156 in wide × 5.5 in high × 96 in deep | 182.47 | 315 |
+| Gable roof | Dimensioned lumber | 144 in between eaves × 48 in rise × 96 in deep | 370.87 | 640 |
+| Window | Glass | 36 in wide × 36 in high | 45.00 | 130 |
+| Door | Wood | 36 in wide × 80 in high | 70.00 | 190 |
+| Roof finish | Asphalt shingles | Both slopes of one roof, about 115.38 ft² on the standard host | 288.44 | 245 |
+
+Use 35 lbf/ft³ for softwood, 36 lbf/ft³ for plywood, and 150 lbf/ft³ for reinforced concrete. Concrete uses the full assembly volume. Lumber uses stock cross-section times length and count, plus plywood volume where present. Nominal 2 in × 4 in uses actual 1.5 in × 3.5 in, nominal 2 in × 6 in uses actual 1.5 in × 5.5 in, and nominal 2 in × 8 in uses actual 1.5 in × 7.25 in. These actual dimensions follow the dressed dry sizes. [NIST softwood lumber standard](https://www.nist.gov/system/files/documents/2024/12/11/PS%2020-25%20Final.pdf#page=15)
+
+For example, the lumber wall has 7 studs at 93 in and 2 plates at 96 in. Its solid volume is `(7 × 93 in + 2 × 96 in) × 1.5 in × 3.5 in`, about 2.561 ft³. At 35 lbf/ft³ it weighs 89.64 lbf. The gable uses 14 rafters at about 86.53 in and 7 ties at 144 in. Shingles use 2.5 lbf/ft² over the two sloped faces. These weights, prices, and connection presets are educational game settings. Spending is tracked as a score penalty with no hard cap.
+
+### Placement, joints, and identities
+
+- Build in a side view with `x` horizontal and `y` up. The level ground is at `y = 0 in`. Start with a 12 in grid and let valid sockets snap to their exact coordinates when a connection falls between grid lines. The initial playable bounds are `x = −12 ft` through `36 ft` and `y = −8 ft` through `36 ft`. Catalog depth is a weight and finish-sizing input for the two-dimensional model.
+- Use the socket pairs in the catalog. Ground serves the foundation's bottom-center anchor at its horizontal position. A foundation or a pair of wall heads supports a floor's underside seats. Floor tops support wall bases. Wall heads support ceiling underside seats or roof eaves. A ceiling's top sockets also accept roof eaves. Each assembly socket accepts one joint. A visible crossing creates a connection only when compatible sockets are explicitly joined.
+- A placed structural assembly has one stable ID, one rigid body with as many colliders as its shape requires, and one price. The gable has both slopes and its tie in one body. Its lumber pieces and any later physics fragments inherit the original identity for tracking. The ground is kinematic and has no score or price. The figure uses its own collision body and has no construction charge or score award.
+- Finishes have individual placement IDs and prices. Their weight rides on the host body and their identity stays attached to it. Windows and doors mount within the wall face using distance along its depth and height above its base. The editor presents them as visible wall overlays. They count as finishes and leave the framing intact. A roof finish covers both slopes and one such finish fits per roof. Reject overlapping wall finishes on the same host.
+- Require finite geometry, seated structural assemblies with a path to a ground anchor, and the figure on a floor inside the house before a scored run. An assembly's required joints are the joints at its own seats. A wall, for example, needs its base joint; the ceiling it carries owns the required underside joints. If any required joint fails, mark its seated assembly failed once, even if another seat remains attached. An intact member can lose anchored status when its supporting path fails.
+- For each compatible interface, use the catalog preset for the seated material. The two weak presets are overrides for diagnostic reference designs. Project each reaction force into the seated member's local axial and shear axes and use absolute force and moment demands. Utilization is the largest of axial demand divided by capacity, shear demand divided by capacity, and moment demand divided by capacity. Reaching a ratio of 1.0 (dimensionless) continuously for 0.05 s breaks the joint. Reset exposure below capacity. Use the maximum utilization of a member's incident joints for stress color and label the legend `Connection utilization (%)`.
+
+### Earthquake input
+
+Use a fixed time step of 1/120 s, a 3 s gravity settling period, 12 s of horizontal shaking, and 5 s of settling after shaking. Collapse during initial settling yields a self-weight failure. Numerical errors stop the test and preserve the editable house. Keep the physics step independent of rendering. Use a fixed seed of 270 (seed ID) for the waveform phases and repeat the same waveform shape at every difficulty. Start with displacement components of 0.8 Hz, 1.6 Hz, and 2.4 Hz and relative amplitudes of 1, 0.35, and 0.15 (dimensionless). Multiply the sum by a sine envelope raised to the power of 4 (dimensionless) over one half-cycle. Scale the displacement, velocity, and acceleration consistently to reach the configured peak. Use one input through the kinematic ground body. Default to magnitude 4 (dimensionless).
+
+| Earthquake difficulty (magnitude, dimensionless) | Target peak ground acceleration (ft/s²) |
+| ---: | ---: |
+| 4 | 1.6 |
+| 5 | 3.2 |
+| 6 | 6.4 |
+| 7 | 12.9 |
+| 8 | 19.3 |
+| 9 | 25.7 |
+
+The table sets the game's difficulty. Actual local shaking varies with the site and the earthquake. [USGS magnitude and shaking intensity](https://www.usgs.gov/programs/earthquake-hazards/earthquake-magnitude-energy-release-and-shaking-intensity)
+
+### House and figure outcomes
+
+The house passes if all of the following hold at the end of the run.
+
+- At least 70% of the original structural assemblies are intact and still connected to an anchored foundation through surviving joints.
+- An intact anchored floor supports the figure, and an intact anchored ceiling or structural roof geometrically covers the figure from above. Check coverage using the shelter's final position and orientation.
+- The intact, anchored structure stays at or below 0.1 ft/s of speed and 5 deg/s of angular speed throughout the final 2 s. Report the reasons for failure if any requirement is missed.
+
+The figure is a grey stick figure with a 66 in height, an 18 in collision width, a 36 in tall head/torso region measured down from its top, and a weight of 150 lbf. The figure survives if it stays within the playable scene and avoids both fatal events. A head/torso impact is fatal at an impulse of at least 20 lbf·s and closing speed of at least 3 ft/s on the same impact. Opposing crushing contacts on the figure are fatal if they persist for at least 0.5 s. Ordinary foot support is safe. Report house and figure outcomes independently.
+
+### Score
+
+Award 10 points per intact structural assembly and 5 points per eligible finish still on an intact host. Use the original house cost for a penalty of 1 point per 100 USD. Keep fractions through the calculation, multiply the net points by the selected dimensionless magnitude, and round to the nearest whole point with exact halves away from zero. Allow negative scores. Each original assembly and eligible finish earns its award once. Show the member count, failed count, finish count, original cost, magnitude, and score breakdown.
+
+| Intact members (count) | Eligible finishes (count) | Original cost (USD) | Magnitude (dimensionless) | Expected score (points) |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 | 4 | 2,000 | 6 | 600 |
+| 10 | 4 | 3,000 | 6 | 540 |
+| 8 | 4 | 2,000 | 6 | 480 |
+| 0 | 0 | 137.50 | 4 | −6 |
+
+The first row earns 100 member points and 20 finish points, deducts 20 points, and multiplies the resulting 100 points by magnitude 6 (dimensionless) to get 600 points.
+
+## Reference designs
+
+This side-view sketch shows the standard load path. The two wall support lines sit 144 in apart. The roof eaves sit at 121.5 in above ground with a ceiling and 116 in above ground without it. The grey figure's feet sit at `x = 72 in` and `y = 20 in` in the anchored designs. The data lists each object's origin, joints, and figure placement. [Reference data](game-data/reference-designs.json)
+
+```text
+                   /\      roof
+                  /__\     eaves above the walls
+                  ====     ceiling, omitted in the vulnerable design
+                  |  |
+              wall|  |wall
+                  |o |     figure on floor
+                  ====     floor
+                  ####     foundation
+    ground --------+--------
+                   ground anchor
+```
+
+| Design | Members (count) | Finishes (count) | Anchored members (count) | Cost (USD) | Assembly weight (lbf) | Start eligible |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Stable anchored | 6 | 0 | 6 | 2,875 | 16,807.17 | Yes |
+| Weak connections | 6 | 0 | 6 | 2,875 | 16,807.17 | Yes |
+| Unsupported | 6 | 0 | 0 | 2,875 | 16,807.17 | No |
+| Decorated | 6 | 3 | 6 | 3,440 | 17,210.61 | Yes |
+| Vulnerable roof | 5 | 0 | 5 | 2,560 | 16,624.69 | Yes |
+
+- **Stable anchored.** The roof loads the ceiling, the ceiling loads both walls, and the floor carries the walls and figure to the grounded foundation. Breaking an eave joint fails the roof assembly and leaves the ceiling as possible shelter. Use the stable design as the standard-connection comparison for the weak design at magnitude 9 (dimensionless).
+- **Weak connections.** The same house uses two weak wall bases. Each base supplies its wall's required connection to the floor. Losing both bases cuts the upper assembly off from its foundation even if roof and ceiling joints survive. The calibration target is at least one weak-base failure at magnitude 9 (dimensionless) while the standard house stays connected under the same input.
+- **Unsupported.** The standard house sits 24 in above the ground with its ground joint absent. The editor blocks **Start Test**. A diagnostic gravity run should show the unsupported frame fall and report its missing anchor, even if it lands upright.
+- **Decorated.** A window and door load separate walls, and the shingle layer loads the gable. Intact hosts make all three finishes eligible. A roof failure makes both the structural roof and its hosted shingle finish lose their awards. The finishes add 565 USD and about 403.44 lbf. Round the combined weight for display.
+- **Vulnerable roof.** The roof rests directly on both wall heads through weak eave joints. The floor still holds the figure under the roof. Losing both eaves frees the roof and removes the only overhead shelter. Tune and verify that the moving roof reaches the figure with fatal contact at magnitude 9 (dimensionless).
+
+## Validation cases
+
+After every change, run the currently executable cases. From the repository root run `python scripts/validate_stage_a.py` for the Stage A cases. For a manual walkthrough, compare the catalog's lumber dimensions and wall weight to the hand calculation, trace each load path in the reference sketch and data, add each design's part prices, and check the four rows in the score table. Cases that require a later stage remain pending until that prerequisite is implemented.
+
+| Case | Method and expected result | First available |
+| --- | --- | --- |
+| Catalog definitions and units | Review offered materials, sizes, snap points, units, and presets. Recompute the listed assembly weights using the actual stock dimensions. | Stage A |
+| Reference geometry and load paths | Check exact socket alignment, permitted interfaces, fixture overrides, anchoring, finish hosts, figure support, total weight, and price. Only the unsupported reference is ineligible to start. | Stage A |
+| Game-rule settings and score arithmetic | Check the stored tuning values, the score examples above, and the fixture counts and cost inputs. | Stage A |
+| Display units and conversions | Every displayed quantity has a unit or count label. Length, weight/mass, force, moment, density, and impulse round trips have at most 0.1% relative error. | Stage B labels, Stage D conversions |
+| Placement | Foundation snaps to ground. Compatible endpoints join. Crossings without joints stay unconnected. Reject overlap and underground placement. | Stage C |
+| Catalog and cost in the editor | Material changes update weight, properties, and cost. Placement and deletion add and remove each charge once. | Stage C |
+| Start validation | Block an empty house, missing or unsupported figure, invalid geometry, and unanchored structure. The stable reference can start. | Stage C |
+| Gravity equilibrium | Support 100 lbf without shaking. Summed vertical support reaction is within 5% of 100 lbf after settling. | Stage D |
+| Force and moment | Apply a 100 lbf end load to a 10 ft horizontal cantilever with self-weight disabled. Shear is within 5% of 100 lbf and moment is within 5% of 1,000 lbf·ft. | Stage D |
+| Failure threshold | With 100 lbf shear capacity and other demands zero, 90 lbf stays intact. Both 100 lbf and 110 lbf fail after 0.05 s of continuous exposure. Check shorter exposure and timer reset. | Stage D evaluator, Stage E simulation |
+| Gravity stability | The stable anchored house settles without growing motion or detached joints. The unsupported diagnostic loses its initial elevation under its own weight and reports the missing ground support. | Stage D |
+| Earthquake input | The measured peak acceleration for each magnitude is within 1% of its table value. Visual ground motion matches the single applied physics input. | Stage E |
+| Damage and animation | Red tint and the legend follow utilization. A weak wall base breaks, falling objects collide, and the standard reference stays connected under the same shaking. | Stage E |
+| Repeatability | Repeating the same house, seed, and difficulty in one browser and build reproduces break events and score. Different render rates and hidden-tab pauses preserve the result. | Stage E |
+| House result | Stable connected shelter passes. Insufficient intact members, lost coverage or support, and continuing motion produce specific failures. Check both sides of each numeric threshold and equality. | Stage F |
+| Figure result | Protected figure survives. Controlled impacts and crushing contacts exercise both sides and equality at each boundary. Ordinary floor contact is safe. Check the vulnerable roof and a house failure with a surviving figure. | Stage F |
+| Scoring during gameplay | The reference arithmetic matches the results screen. Multiple broken joints and fragments count once per member. Finishes require eligible hosts and original cost persists after damage. | Stage F |
+| Full game loop | Menu hides during shaking. Final structure, score, colored house result, figure outcome, and confetti are visible. Edit and retry restore the original design and clean simulation state. | Stage F, polished in Stage G |
+| Presentation and performance | Check keyboard access, reduced motion, resize and zoom, production preview in Chrome, Edge, and Firefox, and at least 30 rendered frames/s for 100 structural members and 50 finishes at magnitude 9 (dimensionless) on the test computer. | Stage G and Stage H |

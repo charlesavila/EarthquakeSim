@@ -1,0 +1,74 @@
+{
+  "units": {
+    "length": "ft or in",
+    "area": "ft²",
+    "weight": "lbf",
+    "mass": "slug",
+    "weightDensity": "lbf/ft³",
+    "force": "lbf",
+    "moment": "lbf·ft",
+    "stress": "psi",
+    "time": "s",
+    "speed": "ft/s",
+    "angularSpeed": "deg/s",
+    "acceleration": "ft/s²",
+    "impulse": "lbf·s",
+    "frequency": "Hz",
+    "cost": "USD",
+    "score": "points",
+    "magnitude": "dimensionless"
+  },
+  "editor": {
+    "gridSpacingIn": 12,
+    "groundYIn": 0,
+    "playableBoundsFt": { "minX": -12, "maxX": 36, "minY": -8, "maxY": 36 }
+  },
+  "physics": {
+    "gravityFtPerS2": 32.174,
+    "stepsPerSecond": 120,
+    "initialSettlingS": 3,
+    "connectionFailure": { "utilizationRatio": 1, "continuousOverloadS": 0.05 }
+  },
+  "earthquake": {
+    "defaultMagnitude": 4,
+    "seed": 270,
+    "shakingS": 12,
+    "postShakeSettlingS": 5,
+    "waveform": {
+      "envelopeSinePower": 4,
+      "components": [
+        { "frequencyHz": 0.8, "relativeDisplacementAmplitude": 1 },
+        { "frequencyHz": 1.6, "relativeDisplacementAmplitude": 0.35 },
+        { "frequencyHz": 2.4, "relativeDisplacementAmplitude": 0.15 }
+      ]
+    },
+    "peakGroundAccelerationFtPerS2ByMagnitude": {
+      "4": 1.6,
+      "5": 3.2,
+      "6": 6.4,
+      "7": 12.9,
+      "8": 19.3,
+      "9": 25.7
+    }
+  },
+  "houseOutcome": {
+    "minIntactAnchoredRatio": 0.7,
+    "finalSettledWindowS": 2,
+    "maxSettledSpeedFtPerS": 0.1,
+    "maxSettledAngularSpeedDegPerS": 5
+  },
+  "figure": {
+    "heightIn": 66,
+    "collisionWidthIn": 18,
+    "headTorsoHeightIn": 36,
+    "weightLbf": 150,
+    "fatalHeadTorsoImpulseLbfS": 20,
+    "minFatalClosingSpeedFtPerS": 3,
+    "fatalContinuousCrushS": 0.5
+  },
+  "scoring": {
+    "pointsPerIntactMember": 10,
+    "pointsPerEligibleFinish": 5,
+    "costUsdPerPenaltyPoint": 100
+  }
+}
