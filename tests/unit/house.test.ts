@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import references from '../../game-data/reference-designs.json';
 import { partWeightLbf } from '../../src/catalog';
 import type { MemberPartId } from '../../src/catalog';
-import { changeMemberMaterial, deckSnapPoints, emptyHouse, finishIssue, finishOutline, houseCost, incompatibleContact,
+import { bearingSnapPoints, changeMemberMaterial, emptyHouse, finishIssue, finishOutline, houseCost, incompatibleContact,
   jointPoint, memberGeometry, memberIssue, outline, putMember, removeObject, reshapeMember, supportedMembers, validateHouse } from '../../src/house';
 import type { House, Member, Point } from '../../src/house';
 import { figureAt, finishAt, memberAt } from '../../src/placement';
@@ -155,23 +155,50 @@ describe('construction editor', () => {
     expect(validateHouse(taller)).toBeUndefined();
   });
 
-  it('supplies snap points across slab and floor edges and seats an upper floor on five interior wall heads', () => {
+  it.each(['lumber-floor', 'lumber-ceiling', 'lumber-gable-roof'] as const)('seats %s on five interior wall heads', (part) => {
     let house = putMember(emptyHouse(), 'slab', { part: 'concrete-foundation', originIn: [0, 0] });
-    expect(deckSnapPoints(house.members.slab, 'top')).toEqual(Array.from({ length: 13 }, (_, i) => [i * 12, 12]));
+    expect(bearingSnapPoints(house.members.slab, 'top')).toEqual(Array.from({ length: 13 }, (_, i) => [i * 12, 12]));
     const wallOnSlab = putMember(house, 'wall', memberAt(house, 'wall', 'lumber-wall', 0, [35, 13]));
     expect(wallOnSlab.members.wall.originIn).toEqual([36, 12]);
     expect(wallOnSlab.joints).toContainEqual({ support: ['slab', 'top-surface'], seat: ['wall', 'base'], surfaceXIn: 36, preset: 'lumber-wall-base' });
     house = putMember(house, 'lower', memberAt(house, 'lower', 'lumber-floor', 0, [72, 12]));
     const wallXs = [12, 36, 60, 84, 108];
     for (const x of wallXs) house = putMember(house, `wall-${x}`, memberAt(house, `wall-${x}`, 'lumber-wall', 0, [x + 2, 21]));
-    house = putMember(house, 'upper', memberAt(house, 'upper', 'lumber-floor', 0, [72, 115]));
+    house = putMember(house, 'upper', memberAt(house, 'upper', part, 0, [72, 115]));
     const joints = house.joints.filter(({ seat }) => seat[0] === 'upper');
     expect(joints.map((joint) => jointPoint(house, joint))).toEqual(wallXs.map((x) => [x, 116]));
     expect(joints.every(({ seat }) => seat[1] === 'underside')).toBe(true);
-    expect(deckSnapPoints(house.members.upper, 'bottom')[5]).toEqual([60, 116]);
+    expect(bearingSnapPoints(house.members.upper, 'bottom')[5]).toEqual([60, 116]);
     house.figure = figureAt(house, [24, 66]);
     expect(validateHouse(house)).toBeUndefined();
     for (const x of wallXs.slice(1)) house = removeObject(house, `wall-${x}`);
     expect(supportedMembers(house).has('upper')).toBe(false);
+  });
+
+  it('supports walls on grid points along the top of a ceiling', () => {
+    let house = putMember(emptyHouse(), 'slab', { part: 'concrete-foundation', originIn: [0, 0] });
+    house = putMember(house, 'floor', memberAt(house, 'floor', 'lumber-floor', 0, [72, 12]));
+    house = putMember(house, 'left', memberAt(house, 'left', 'lumber-wall', 0, [0, 21]));
+    house = putMember(house, 'right', memberAt(house, 'right', 'lumber-wall', 0, [144, 21]));
+    house = putMember(house, 'ceiling', memberAt(house, 'ceiling', 'lumber-ceiling', 0, [72, 115]));
+    expect(bearingSnapPoints(house.members.ceiling, 'top')).toEqual(
+      Array.from({ length: 13 }, (_, index) => [index * 12, 121.5]),
+    );
+    const above = memberAt(house, 'above', 'lumber-wall', 0, [60, 122]);
+    expect(above.originIn).toEqual([60, 121.5]);
+    house = putMember(house, 'above', above);
+    expect(house.joints).toContainEqual({
+      support: ['ceiling', 'top-surface'], seat: ['above', 'base'], preset: 'lumber-wall-base', surfaceXIn: 60,
+    });
+    expect(supportedMembers(house).has('above')).toBe(true);
+  });
+
+  it('keeps the connected wall preset when widening the roof past its eave joint', () => {
+    const original = fixture('vulnerable-roof');
+    const roof = resizeWithSnap(original.members.roof, 'right', 12);
+    const house = reshapeMember(original, 'roof', roof).house!;
+    expect(house.joints).toContainEqual({ support: ['right-wall', 'head'], seat: ['roof', 'underside'],
+      seatXIn: 144, preset: 'weak-roof-tie' });
+    expect(validateHouse(house)).toBeUndefined();
   });
 });

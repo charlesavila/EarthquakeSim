@@ -1,7 +1,7 @@
 import rules from '../game-data/rules.json';
 import { connectionPreset, parts } from './catalog';
 import type { FinishPartId, MemberPartId } from './catalog';
-import { containsPoint, deckSurface, figureFits, finishOutline, gridIn, groundIn, memberGeometry, outline, roomsOnFloor, snapToGrid, sockets, supportedMembers, worldToLocal } from './house';
+import { acceptsWallHeads, bearingFace, containsPoint, figureFits, finishOutline, gridIn, groundIn, memberGeometry, outline, roomsOnFloor, snapToGrid, sockets, supportedMembers, worldToLocal } from './house';
 import type { Finish, House, Member, Point, Rotation } from './house';
 
 const snapDistanceIn = gridIn * 0.9;
@@ -41,16 +41,19 @@ export function memberAt(house: House, id: string, part: MemberPartId, rotationD
       nearest = origin;
     }
   }
+  function offerWallFace(member: Member, face: 'top' | 'bottom', local: Point) {
+    const surface = bearingFace(member, face);
+    if (surface && grid[0] >= surface.left && grid[0] <= surface.right) offer([grid[0], surface.y], local);
+    return !!surface;
+  }
   for (const [otherId, existing] of Object.entries(house.members)) {
     if (otherId === id || existing.rotationDeg) continue;
     const existingCategory = parts[existing.part].category;
-    const wallDeck = category === 'wall' ? deckSurface(existing) : undefined;
-    const wallGridX = wallDeck && grid[0] >= wallDeck.left && grid[0] <= wallDeck.right ? grid[0] : undefined;
     if (connectionPreset(existingCategory, part)) {
       const supports = sockets(existing, 'supports');
-      if (wallDeck) {
-        if (wallGridX !== undefined) offer([wallGridX, wallDeck.top], [0, 0]);
-      } else if (category !== 'floor' || existingCategory !== 'wall') {
+      const continuous = category === 'wall' && offerWallFace(existing, 'top', [0, 0]);
+      const onWall = existingCategory === 'wall' && acceptsWallHeads(part);
+      if (!continuous && !onWall) {
         for (const support of supports) {
           if (!free(otherId, support.name, 'support')) continue;
           for (const seat of sockets(basis, 'seats')) offer(support.point, seat.point);
@@ -68,10 +71,7 @@ export function memberAt(house: House, id: string, part: MemberPartId, rotationD
       }
     }
     if (connectionPreset(parts[part].category, existing.part)) {
-      if (wallDeck && wallGridX !== undefined && existingCategory === 'floor') {
-        offer([wallGridX, wallDeck.bottom], sockets(basis, 'supports')[0].point);
-        continue;
-      }
+      if (category === 'wall' && offerWallFace(existing, 'bottom', sockets(basis, 'supports')[0].point)) continue;
       for (const seat of sockets(existing, 'seats')) {
         if (!free(otherId, seat.name, 'seat')) continue;
         for (const support of sockets(basis, 'supports')) offer(seat.point, support.point);

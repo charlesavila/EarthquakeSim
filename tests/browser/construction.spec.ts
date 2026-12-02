@@ -87,21 +87,27 @@ test('resizes the foundation, floor, walls and roof from the local file', async 
   await expect(page.locator('#run-summary')).toContainText('5 members · 7 joints');
 });
 
-test('an upper floor joins all five walls within its span', async ({ page }) => {
-  await page.route(/^https?:/, (route) => route.abort());
-  await page.goto(new URL('../../index.html', import.meta.url).href);
-  await build(page, 'Foundation', 72, 0);
-  await expectSnapCircles(page, 12);
-  await build(page, 'Floor', 72, 12);
-  await expectSnapCircles(page, 20);
-  await page.getByRole('button', { name: 'Wall', exact: true }).click();
-  for (const x of [13, 34, 61, 83, 105]) await siteClick(page, x, 21);
-  await build(page, 'Floor', 72, 113);
-  await page.getByRole('button', { name: 'Place figure' }).click();
-  await siteClick(page, 24, 65);
-  await page.getByRole('button', { name: 'Start Test' }).click();
-  await expect(page.locator('#run-summary')).toContainText('8 members · 13 joints');
-});
+for (const part of ['Floor', 'Ceiling', 'Roof']) {
+  test(`a ${part.toLowerCase()} joins all five walls within its span`, async ({ page }) => {
+    await page.route(/^https?:/, (route) => route.abort());
+    await page.goto(new URL('../../index.html', import.meta.url).href);
+    await build(page, 'Foundation', 72, 0);
+    await expectSnapCircles(page, 12);
+    await build(page, 'Floor', 72, 12);
+    await expectSnapCircles(page, 20);
+    await page.getByRole('button', { name: 'Wall', exact: true }).click();
+    for (const x of [13, 34, 61, 83, 105]) await siteClick(page, x, 21);
+    await build(page, part, 72, 113);
+    if (part === 'Ceiling') {
+      await expectSnapCircles(page, 121.5);
+      await build(page, 'Wall', 60, 122);
+    }
+    await page.getByRole('button', { name: 'Place figure' }).click();
+    await siteClick(page, 24, 65);
+    await page.getByRole('button', { name: 'Start Test' }).click();
+    await expect(page.locator('#run-summary')).toContainText(part === 'Ceiling' ? '9 members · 14 joints' : '8 members · 13 joints');
+  });
+}
 
 test('walls snap to the foundation sockets and the slab works as the ground floor', async ({ page }) => {
   await page.route(/^https?:/, (route) => route.abort());

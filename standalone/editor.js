@@ -808,6 +808,14 @@
 				}
 			},
 			{
+				"from": "ceiling",
+				"to": "wall",
+				"presetForSeatedMaterial": {
+					"lumber": "lumber-wall-base",
+					"reinforced-concrete": "concrete-wall-base"
+				}
+			},
+			{
 				"from": "wall",
 				"to": "ceiling",
 				"presetForSeatedMaterial": { "lumber": "lumber-bearing" }
@@ -1146,27 +1154,32 @@
 			};
 		});
 	}
-	function deckSurface(member) {
+	function acceptsWallHeads(part) {
+		const category = parts[part].category;
+		return category === "floor" || category === "ceiling" || category === "roof";
+	}
+	function bearingFace(member, face) {
 		const category = parts[member.part].category;
-		if (member.rotationDeg || category !== "floor" && category !== "foundation") return void 0;
+		if (member.rotationDeg) return void 0;
+		if (face === "top" ? category !== "floor" && category !== "ceiling" && category !== "foundation" : !acceptsWallHeads(member.part)) return void 0;
 		const shape = memberGeometry(member);
-		if (!("xMinIn" in shape)) return void 0;
 		const [x, y] = member.originIn;
+		const left = x + ("xMinIn" in shape ? shape.xMinIn : 0);
+		const elevation = face === "top" && "heightIn" in shape ? y + shape.heightIn : y;
 		return {
-			left: x + shape.xMinIn,
-			right: x + shape.xMinIn + shape.widthIn,
-			top: y + shape.heightIn,
-			bottom: y
+			left,
+			right: left + shape.widthIn,
+			y: elevation
 		};
 	}
-	function deckSnapPoints(member, face) {
-		const surface = deckSurface(member);
+	function bearingSnapPoints(member, face) {
+		const surface = bearingFace(member, face);
 		if (!surface) return [];
 		const points = [];
-		for (let x = Math.ceil(surface.left / gridIn) * gridIn; x <= surface.right; x += gridIn) points.push([x === 0 ? 0 : x, surface[face]]);
+		for (let x = Math.ceil(surface.left / gridIn) * gridIn; x <= surface.right; x += gridIn) points.push([x === 0 ? 0 : x, surface.y]);
 		return points;
 	}
-	function onDeck(surface, x) {
+	function withinSpan(surface, x) {
 		return x >= surface.left - epsilon && x <= surface.right + epsilon;
 	}
 	function samePoint(a, b) {
@@ -1176,10 +1189,10 @@
 		return a[0] === b[0] && a[1] === b[1];
 	}
 	function jointSeatPoint(member, joint) {
-		if (joint.seat[1] === "underside" && joint.seatXIn !== void 0 && parts[member.part].category === "floor") {
-			const surface = deckSurface(member);
+		if (joint.seat[1] === "underside" && joint.seatXIn !== void 0) {
+			const surface = bearingFace(member, "bottom");
 			const x = member.originIn[0] + joint.seatXIn;
-			if (surface && onDeck(surface, x)) return [x, surface.bottom];
+			if (surface && withinSpan(surface, x)) return [x, surface.y];
 			return;
 		}
 		if (joint.seatXIn === void 0) return sockets(member, "seats").find((socket) => socket.name === joint.seat[1])?.point;
@@ -1194,7 +1207,8 @@
 		const supportTaken = (id, name, surfaceXIn) => next.some((joint) => sameSocket(joint.support, [id, name]) && joint.surfaceXIn === surfaceXIn);
 		function add(joint, member) {
 			const from = joint.support[0] === "ground" ? "ground" : parts[house.members[joint.support[0]].part].category;
-			const previous = house.joints.find((old) => old.support[0] === joint.support[0] && sameSocket(old.seat, joint.seat));
+			const followsWall = from === "wall" && acceptsWallHeads(member.part);
+			const previous = house.joints.find((old) => old.support[0] === joint.support[0] && old.seat[0] === joint.seat[0] && (followsWall || sameSocket(old.seat, joint.seat)));
 			const preset = connectionPreset(from, member.part, previous?.preset);
 			if (preset) next.push({
 				...joint,
@@ -1221,24 +1235,24 @@
 						}, member);
 						continue;
 					}
-					const surface = parts[member.part].category === "wall" ? deckSurface(other) : void 0;
+					const surface = parts[member.part].category === "wall" ? bearingFace(other, "top") : void 0;
 					if (!surface) continue;
 					const [x, y] = seat.point;
 					const offset = x - other.originIn[0];
-					if (onDeck(surface, x) && Math.abs(y - surface.top) <= epsilon && !supportTaken(otherId, "top-surface", offset)) add({
+					if (withinSpan(surface, x) && Math.abs(y - surface.y) <= epsilon && !supportTaken(otherId, "top-surface", offset)) add({
 						support: [otherId, "top-surface"],
 						seat: [id, seat.name],
 						surfaceXIn: offset
 					}, member);
 				}
 			}
-			if (parts[member.part].category !== "floor") continue;
-			const deck = deckSurface(member);
+			const underside = bearingFace(member, "bottom");
+			if (!underside) continue;
 			for (const [wallId, wall] of members) {
 				if (wall.rotationDeg || parts[wall.part].category !== "wall" || !affected.has(id) && !affected.has(wallId)) continue;
 				if (supportTaken(wallId, "head")) continue;
 				const [x, y] = sockets(wall, "supports")[0].point;
-				if (onDeck(deck, x) && Math.abs(y - deck.bottom) <= epsilon) add({
+				if (withinSpan(underside, x) && Math.abs(y - underside.y) <= epsilon) add({
 					support: [wallId, "head"],
 					seat: [id, "underside"],
 					seatXIn: x - member.originIn[0]
@@ -1354,7 +1368,7 @@
 				const seats = sockets(member, "seats");
 				const bearings = house.joints.filter(({ support, seat }) => seat[0] === id && supported.has(support[0]));
 				const seated = seats.every(({ name }) => bearings.some(({ seat }) => seat[1] === name));
-				const onWalls = parts[member.part].category === "floor" && new Set(bearings.filter(({ support }) => support[0] !== "ground" && parts[house.members[support[0]].part].category === "wall").map(({ support }) => support[0])).size >= 2;
+				const onWalls = acceptsWallHeads(member.part) && new Set(bearings.filter(({ support }) => support[0] !== "ground" && parts[house.members[support[0]].part].category === "wall").map(({ support }) => support[0])).size >= 2;
 				if (seated || onWalls) {
 					supported.add(id);
 					added = true;
@@ -1418,9 +1432,9 @@
 				const key = surfaceXIn === void 0 ? support.join("/") : `${support.join("/")}/${surfaceXIn}`;
 				let point;
 				if (support[1] === "top-surface" && surfaceXIn !== void 0 && parts[member.part].category === "wall") {
-					const surface = deckSurface(backing);
+					const surface = bearingFace(backing, "top");
 					const x = backing.originIn[0] + surfaceXIn;
-					if (surface && onDeck(surface, x)) point = [x, surface.top];
+					if (surface && withinSpan(surface, x)) point = [x, surface.y];
 				} else if (surfaceXIn === void 0) point = sockets(backing, "supports").find(({ name }) => name === support[1])?.point;
 				if (!point || !samePoint(point, target) || occupiedSupports.has(key)) return fault;
 				const expected = connectionPreset(parts[backing.part].category, member.part, preset);
@@ -1447,10 +1461,14 @@
 		const unsupported = entries.filter(([id]) => !supported.has(id));
 		if (unsupported.length) {
 			const [id, member] = unsupported.find(([key, part]) => sockets(part, "seats").some(({ name }) => !house.joints.some(({ seat }) => sameSocket(seat, [key, name])))) ?? unsupported[0];
-			if (parts[member.part].category === "floor") return {
-				objectId: id,
-				message: "Support the floor on both foundation sockets or on at least two anchored wall heads."
-			};
+			if (acceptsWallHeads(member.part)) {
+				const part = parts[member.part];
+				const base = part.category === "floor" ? "foundation" : "ceiling";
+				return {
+					objectId: id,
+					message: `Support the ${part.name.toLowerCase()} on both ${base} sockets or on at least two anchored wall heads.`
+				};
+			}
 			return {
 				objectId: id,
 				message: `Connect every seat of the ${parts[member.part].name.toLowerCase()} to anchored supports.`
@@ -1562,9 +1580,9 @@
 		}
 		for (const member of Object.values(house.members)) {
 			if (member.rotationDeg) continue;
-			const top = deckSnapPoints(member, "top");
+			const top = bearingSnapPoints(member, "top");
 			for (const point of top) marker(context, project, point, "#456652", 3, true);
-			if (parts[member.part].category === "floor") for (const point of deckSnapPoints(member, "bottom")) marker(context, project, point, "#456652", 2.6, true);
+			for (const point of bearingSnapPoints(member, "bottom")) marker(context, project, point, "#456652", 2.6, true);
 			for (const support of sockets(member, "supports")) if (!top.some(([x, y]) => x === support.point[0] && y === support.point[1])) marker(context, project, support.point, "#9a8052", 2.6);
 		}
 		for (const joint of house.joints) marker(context, project, jointPoint(house, joint), "#276d50", 4);
@@ -1630,16 +1648,19 @@
 				nearest = origin;
 			}
 		}
+		function offerWallFace(member, face, local) {
+			const surface = bearingFace(member, face);
+			if (surface && grid[0] >= surface.left && grid[0] <= surface.right) offer([grid[0], surface.y], local);
+			return !!surface;
+		}
 		for (const [otherId, existing] of Object.entries(house.members)) {
 			if (otherId === id || existing.rotationDeg) continue;
 			const existingCategory = parts[existing.part].category;
-			const wallDeck = category === "wall" ? deckSurface(existing) : void 0;
-			const wallGridX = wallDeck && grid[0] >= wallDeck.left && grid[0] <= wallDeck.right ? grid[0] : void 0;
 			if (connectionPreset(existingCategory, part)) {
 				const supports = sockets(existing, "supports");
-				if (wallDeck) {
-					if (wallGridX !== void 0) offer([wallGridX, wallDeck.top], [0, 0]);
-				} else if (category !== "floor" || existingCategory !== "wall") for (const support of supports) {
+				const continuous = category === "wall" && offerWallFace(existing, "top", [0, 0]);
+				const onWall = existingCategory === "wall" && acceptsWallHeads(part);
+				if (!continuous && !onWall) for (const support of supports) {
 					if (!free(otherId, support.name, "support")) continue;
 					for (const seat of sockets(basis, "seats")) offer(support.point, seat.point);
 				}
@@ -1653,10 +1674,7 @@
 				}
 			}
 			if (connectionPreset(parts[part].category, existing.part)) {
-				if (wallDeck && wallGridX !== void 0 && existingCategory === "floor") {
-					offer([wallGridX, wallDeck.bottom], sockets(basis, "supports")[0].point);
-					continue;
-				}
+				if (category === "wall" && offerWallFace(existing, "bottom", sockets(basis, "supports")[0].point)) continue;
 				for (const seat of sockets(existing, "seats")) {
 					if (!free(otherId, seat.name, "seat")) continue;
 					for (const support of sockets(basis, "supports")) offer(seat.point, support.point);
@@ -2206,7 +2224,7 @@
 	};
 	function refreshPreview() {
 		preview = pointer && phase === "editing" ? previewAt(pointer) : void 0;
-		const hint = tool === "build" && category === "wall" ? "Click a grid snap circle along the top of a foundation or floor." : tool === "select" && selectedMember() ? "Drag the arrows to resize the selected part." : toolHints[tool];
+		const hint = tool === "build" && category === "wall" ? "Click a grid snap circle along the top of a foundation, floor, or ceiling." : tool === "select" && selectedMember() ? "Drag the arrows to resize the selected part." : toolHints[tool];
 		const sizeIssue = resizeDrag?.result?.issue;
 		const text = sizeIssue?.message ?? (resizeDrag ? "Release the arrow to apply. Escape cancels." : message?.message ?? preview?.issue?.message ?? hint);
 		if (placementHelp.textContent !== text) placementHelp.textContent = text;

@@ -1,6 +1,6 @@
 import rules from '../game-data/rules.json';
 import { parts } from './catalog';
-import { deckSnapPoints, FIGURE_ID, finishOutline, jointPoint, outline, sockets } from './house';
+import { bearingSnapPoints, FIGURE_ID, finishOutline, jointPoint, outline, sockets } from './house';
 import type { Figure, House, Point } from './house';
 
 type Project = (point: Point) => { x: number; y: number };
@@ -107,11 +107,9 @@ export function drawHouse(context: CanvasRenderingContext2D, project: Project, h
 
   for (const member of Object.values(house.members)) {
     if (member.rotationDeg) continue;
-    const top = deckSnapPoints(member, 'top');
+    const top = bearingSnapPoints(member, 'top');
     for (const point of top) marker(context, project, point, '#456652', 3, true);
-    if (parts[member.part].category === 'floor') {
-      for (const point of deckSnapPoints(member, 'bottom')) marker(context, project, point, '#456652', 2.6, true);
-    }
+    for (const point of bearingSnapPoints(member, 'bottom')) marker(context, project, point, '#456652', 2.6, true);
     for (const support of sockets(member, 'supports')) {
       if (!top.some(([x, y]) => x === support.point[0] && y === support.point[1])) {
         marker(context, project, support.point, '#9a8052', 2.6);

@@ -181,7 +181,7 @@ const toolHints: Record<Tool, string> = {
 function refreshPreview() {
   preview = pointer && phase === 'editing' ? previewAt(pointer) : undefined;
   const hint = tool === 'build' && category === 'wall'
-    ? 'Click a grid snap circle along the top of a foundation or floor.'
+    ? 'Click a grid snap circle along the top of a foundation, floor, or ceiling.'
     : tool === 'select' && selectedMember() ? 'Drag the arrows to resize the selected part.' : toolHints[tool];
   const sizeIssue = resizeDrag?.result?.issue;
   const text = sizeIssue?.message ?? (resizeDrag ? 'Release the arrow to apply. Escape cancels.' : message?.message ?? preview?.issue?.message ?? hint);

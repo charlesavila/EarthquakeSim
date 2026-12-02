@@ -69,3 +69,10 @@
 - Charles asked for resize arrows and wall placement to snap to the grid, visible snap circles on the foundation and floor, and a floor that can connect to all wall heads underneath it.
 - Changed resize handles to snap to world grid lines and added snap circles and grid-aligned wall bearings on both deck types. Added explicit underside joints for supporting walls across a floor’s span, with at least two anchored wall bearings required for a floor on walls.
 - All executable Stage A through Stage C checks passed. Browser tests verified visible snap circles, off-grid drags snapping into alignment, and all five wall-to-floor joints in a house opened directly from `index.html`.
+
+## Request to connect walls to ceilings
+
+- Entered by: Charles (from git config user.name).
+- Asked: Let ceilings connect to any wall heads beneath them and provide grid-pattern connections for walls placed on top, the same way floors work.
+- Changed: Added ceiling underside wall bearings and top-surface grid bearings, configured ceiling-to-wall joints, updated placement guidance, and added focused unit/browser checks and material-library instructions.
+- Worked: Stage A validation, all 24 unit tests, production typecheck/build, and the ceiling-specific browser checks passed. The full browser suite has one failure in a separate wall-move case.

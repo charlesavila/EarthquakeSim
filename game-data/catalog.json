@@ -144,6 +144,7 @@
     { "from": "foundation", "to": "wall", "presetForSeatedMaterial": { "lumber": "lumber-wall-base", "reinforced-concrete": "concrete-wall-base" } },
     { "from": "floor", "to": "wall", "presetForSeatedMaterial": { "lumber": "lumber-wall-base", "reinforced-concrete": "concrete-wall-base" }, "referenceOverride": "weak-wall-base" },
     { "from": "wall", "to": "floor", "presetForSeatedMaterial": { "lumber": "lumber-bearing", "reinforced-concrete": "concrete-bearing" } },
+    { "from": "ceiling", "to": "wall", "presetForSeatedMaterial": { "lumber": "lumber-wall-base", "reinforced-concrete": "concrete-wall-base" } },
     { "from": "wall", "to": "ceiling", "presetForSeatedMaterial": { "lumber": "lumber-bearing" } },
     { "from": "wall", "to": "roof", "presetForSeatedMaterial": { "lumber": "roof-tie" }, "referenceOverride": "weak-roof-tie" },
     { "from": "ceiling", "to": "roof", "presetForSeatedMaterial": { "lumber": "roof-tie" }, "referenceOverride": "weak-roof-tie" }
