@@ -4,7 +4,6 @@ import type { Category } from './catalog';
 import { createRunFlow } from './run-flow';
 import type { Phase, TestRunner } from './run-flow';
 import { gridFt, groundFt, mountScene } from './scene';
-import './style.css';
 
 const workspace = document.getElementById('workspace')!;
 const editor = document.getElementById('editor')!;

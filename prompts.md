@@ -39,3 +39,9 @@
 - Charles asked to build Stage B from the project plan.
 - Added the Vite and TypeScript shell, a responsive canvas construction site, catalog and difficulty controls, and the editing, preparing, simulating, and results states. Added build and test commands and documented the walkthrough. Start Test is disabled until a testable house can be supplied.
 - All executable Stage A and Stage B checks passed. Verified the development server and production preview, labeled controls, ground alignment at desktop and narrow widths, high-density rendering, and Chromium page zoom at 125%.
+
+## Request to fix opening the editor from disk
+
+- Charles reported that opening `index.html` in Chrome showed unformatted text and empty editor controls.
+- Made the page load a browser-ready editor bundle when opened from disk and linked the stylesheet and favicon by relative path. The normal build regenerates the bundle. Added a regression test and documented direct file opening.
+- Reproduced the original failure in the installed Chrome. Verified that the same file renders the scene and runs the part, material, and difficulty controls with networking disabled. The build and all executable Stage A and Stage B checks passed.

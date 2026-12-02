@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f6f5ee">
     <link rel="icon" href="./favicon.png" type="image/png">
+    <link rel="stylesheet" href="./src/style.css">
     <title>Super epic mega ultra house construction natural disaster survival game</title>
   </head>
   <body>
@@ -80,6 +81,14 @@
       </section>
     </main>
 
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module">
+      if (window.location.protocol === 'file:') {
+        const editorScript = document.createElement('script');
+        editorScript.src = './standalone/editor.js';
+        document.body.append(editorScript);
+      } else {
+        import('./src/main.ts');
+      }
+    </script>
   </body>
 </html>

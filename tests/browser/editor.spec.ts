@@ -87,3 +87,22 @@ test('the ground and grid stay aligned on a high-density display after resize an
   await page.getByRole('button', { name: 'Roof finish' }).click();
   await expect(page.getByRole('region', { name: 'Selected part' })).toContainText('Asphalt shingle finish');
 });
+
+test('opening index.html from disk loads the styled editor without a server', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await page.route(/^https?:/, (route) => route.abort());
+  await page.goto(new URL('../../index.html', import.meta.url).href);
+
+  await expect(page.locator('#workspace')).toHaveCSS('display', 'grid');
+  await expectAlignedScene(page.getByRole('img', { name: /construction grid/ }));
+  await page.getByRole('button', { name: 'Wall', exact: true }).click();
+  await page.getByLabel('Material', { exact: true }).selectOption({ label: 'Reinforced concrete' });
+  await expect(page.getByRole('region', { name: 'Selected part' })).toContainText('580 USD per placement');
+  await page.getByLabel('Earthquake difficulty (magnitude)').selectOption('9');
+  await expect(page.locator('#magnitude :checked')).toHaveText('Magnitude 9 (dimensionless)');
+  expect(errors).toEqual([]);
+});
