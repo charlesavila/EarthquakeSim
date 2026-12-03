@@ -34,7 +34,12 @@
   },
   "earthquake": {
     "defaultMagnitude": 4,
+    "minimumMagnitude": 4,
+    "maximumMagnitude": 9,
+    "referenceMagnitude": 4,
     "seed": 270,
+    "referencePeakGroundAccelerationFtPerS2": 1.6,
+    "amplitudeMultiplierPerMagnitude": 10,
     "shakingS": 12,
     "postShakeSettlingS": 5,
     "waveform": {
@@ -44,14 +49,6 @@
         { "frequencyHz": 1.6, "relativeDisplacementAmplitude": 0.35 },
         { "frequencyHz": 2.4, "relativeDisplacementAmplitude": 0.15 }
       ]
-    },
-    "peakGroundAccelerationFtPerS2ByMagnitude": {
-      "4": 1.6,
-      "5": 3.2,
-      "6": 6.4,
-      "7": 12.9,
-      "8": 19.3,
-      "9": 25.7
     }
   },
   "houseOutcome": {

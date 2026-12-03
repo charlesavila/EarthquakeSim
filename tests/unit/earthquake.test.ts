@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import rules from '../../game-data/rules.json';
 import references from '../../game-data/reference-designs.json';
 import type { House } from '../../src/house';
-import { EarthquakeSimulation, EarthquakeWaveform } from '../../src/earthquake';
+import { earthquakeMagnitudes, EarthquakeSimulation, EarthquakeWaveform } from '../../src/earthquake';
 import { createHousePhysics, settlePhysicsUnderGravity, StructuralPhysics } from '../../src/physics';
 
 function fixture(name: keyof typeof references.designs) {
@@ -17,16 +17,20 @@ function runDesign(name: keyof typeof references.designs, magnitude: number) {
   while (!simulation.complete) simulation.step();
   return {
     result: simulation.result(),
+    anchoredMemberIds: [...physics.anchoredBodyIds()],
     finalStates: physics.bodyIds().map((id) => [id, physics.bodyState(id)]),
   };
 }
 
 describe('earthquake simulation', () => {
-  it('scales the deterministic waveform to each configured peak acceleration', () => {
+  it('scales the deterministic waveform tenfold per magnitude step', () => {
     const dt = 1 / rules.physics.stepsPerSecond;
-    for (const [magnitude, target] of Object.entries(rules.earthquake.peakGroundAccelerationFtPerS2ByMagnitude)) {
-      const waveform = new EarthquakeWaveform(Number(magnitude));
-      const repeated = new EarthquakeWaveform(Number(magnitude));
+    const peaks: number[] = [];
+    for (const magnitude of earthquakeMagnitudes) {
+      const target = rules.earthquake.referencePeakGroundAccelerationFtPerS2
+        * rules.earthquake.amplitudeMultiplierPerMagnitude ** (magnitude - rules.earthquake.referenceMagnitude);
+      const waveform = new EarthquakeWaveform(magnitude);
+      const repeated = new EarthquakeWaveform(magnitude);
       let peak = 0;
       for (let step = 0; step <= waveform.shakingS * rules.physics.stepsPerSecond; step += 1) {
         const timeS = step * dt;
@@ -36,13 +40,19 @@ describe('earthquake simulation', () => {
       }
       expect(Math.abs(peak - target) / target).toBeLessThan(0.01);
       expect(waveform.sample(waveform.shakingS).displacementFt).toBe(0);
+      peaks.push(waveform.targetPeakGroundAccelerationFtPerS2);
     }
+    expect(peaks.slice(1).map((peak, index) => peak / peaks[index])).toEqual(
+      Array(earthquakeMagnitudes.length - 1).fill(rules.earthquake.amplitudeMultiplierPerMagnitude),
+    );
     expect(() => new EarthquakeWaveform(10)).toThrow('Unsupported earthquake magnitude');
   });
 
   it('measures the configured peak from the driven ground velocity at every magnitude', () => {
-    for (const [magnitude, target] of Object.entries(rules.earthquake.peakGroundAccelerationFtPerS2ByMagnitude)) {
-      const simulation = new EarthquakeSimulation(new StructuralPhysics(false), Number(magnitude));
+    for (const magnitude of earthquakeMagnitudes) {
+      const target = rules.earthquake.referencePeakGroundAccelerationFtPerS2
+        * rules.earthquake.amplitudeMultiplierPerMagnitude ** (magnitude - rules.earthquake.referenceMagnitude);
+      const simulation = new EarthquakeSimulation(new StructuralPhysics(false), magnitude);
       while (!simulation.complete) simulation.step();
       const result = simulation.result();
       expect(result.durationS).toBe(rules.earthquake.shakingS + rules.earthquake.postShakeSettlingS);
@@ -52,11 +62,17 @@ describe('earthquake simulation', () => {
     }
   });
 
-  it('breaks weak connections while the standard reference remains connected and replayable', () => {
+  it('unanchors the standard design at magnitude 9 and replays weak-design failures deterministically', () => {
+    const stableAtFour = runDesign('stable-anchored', 4);
     const stable = runDesign('stable-anchored', 9);
     const weak = runDesign('weak-connections', 9);
     const repeatedWeak = runDesign('weak-connections', 9);
-    expect(stable.result.brokenConnections).toHaveLength(0);
+    expect(stableAtFour.result.brokenConnections).toHaveLength(0);
+    expect(stableAtFour.anchoredMemberIds).toHaveLength(6);
+    expect(stable.anchoredMemberIds).toHaveLength(0);
+    expect(stable.result.brokenConnections).toEqual(expect.arrayContaining([
+      expect.objectContaining({ supportId: 'ground', seatId: 'foundation' }),
+    ]));
     expect(weak.result.brokenConnections.length).toBeGreaterThan(0);
     expect(weak.result.brokenConnections.map(({ id }) => id)).toEqual(repeatedWeak.result.brokenConnections.map(({ id }) => id));
     expect(weak.result.failedMemberIds).toEqual(repeatedWeak.result.failedMemberIds);

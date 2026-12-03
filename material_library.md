@@ -60,16 +60,18 @@ The ground remains static during gravity settling. For shaking, switch it to kin
 
 At each physics step, calculate connection utilization from the reactions. A connection at or above 100% utilization for 0.05 s continuously breaks after that step; a below-capacity step resets its exposure. Remove only the failed weld joint, retain all dynamic bodies so detached pieces can collide and fall, and preserve the original member ID on each failure. Count a member once even if multiple connections fail. Tint each member toward red according to its highest connected utilization and mark a broken connection with a red cross. Show the `Connection utilization (%)` legend during the simulation and retain the final damaged structure for review. The editor is hidden while the earthquake is running.
 
+For this game, increase the target peak motion amplitude tenfold per whole magnitude step, starting at magnitude 4 (dimensionless) with 1.6 ft/s². This gives 16 ft/s² at magnitude 5, 160 ft/s² at magnitude 6, 1,600 ft/s² at magnitude 7, 16,000 ft/s² at magnitude 8, and 160,000 ft/s² at magnitude 9. This intentionally aggressive game mapping reflects a logarithmic amplitude scale, but is not a prediction of real local ground acceleration; actual shaking depends on distance and site conditions.
+
 | Earthquake difficulty (magnitude, dimensionless) | Target peak ground acceleration (ft/s²) |
 | ---: | ---: |
 | 4 | 1.6 |
-| 5 | 3.2 |
-| 6 | 6.4 |
-| 7 | 12.9 |
-| 8 | 19.3 |
-| 9 | 25.7 |
+| 5 | 16 |
+| 6 | 160 |
+| 7 | 1,600 |
+| 8 | 16,000 |
+| 9 | 160,000 |
 
-The table sets the game's difficulty. Actual local shaking varies with the site and the earthquake. [USGS magnitude and shaking intensity](https://www.usgs.gov/programs/earthquake-hazards/earthquake-magnitude-energy-release-and-shaking-intensity)
+[USGS magnitude and shaking intensity](https://www.usgs.gov/programs/earthquake-hazards/earthquake-magnitude-energy-release-and-shaking-intensity)
 
 ### House and figure outcomes
 
@@ -119,8 +121,8 @@ This side-view sketch shows the standard load path. The two wall support lines s
 | Decorated | 6 | 3 | 6 | 3,440 | 17,210.61 | Yes |
 | Vulnerable roof | 5 | 0 | 5 | 2,560 | 16,624.69 | Yes |
 
-- **Stable anchored.** The roof loads the ceiling, the ceiling loads both walls, and the floor carries the walls and figure to the grounded foundation. Breaking an eave joint fails the roof assembly and leaves the ceiling as possible shelter. Use the stable design as the standard-connection comparison for the weak design at magnitude 9 (dimensionless).
-- **Weak connections.** The same house uses two weak wall bases. Each base supplies its wall's required connection to the floor. Losing both bases cuts the upper assembly off from its foundation even if roof and ceiling joints survive. The calibration target is at least one weak-base failure at magnitude 9 (dimensionless) while the standard house stays connected under the same input.
+- **Stable anchored.** The roof loads the ceiling, the ceiling loads both walls, and the floor carries the walls and figure to the grounded foundation. Breaking an eave joint fails the roof assembly and leaves the ceiling as possible shelter. The standard-connection design should remain intact at magnitude 4 (dimensionless); at magnitude 9 (dimensionless), its ground anchor should break and leave the structure with no anchored members.
+- **Weak connections.** The same house uses two weak wall bases. Each base supplies its wall's required connection to the floor. Losing both bases cuts the upper assembly off from its foundation even if roof and ceiling joints survive. The weak-base design should fail under the same magnitude 9 input as the standard house.
 - **Unsupported.** The standard house sits 24 in above the ground with its ground joint absent. The editor blocks **Start Test**. A diagnostic gravity run should show the unsupported frame fall and report its missing anchor, even if it lands upright.
 - **Decorated.** A window and door load separate walls, and the shingle layer loads the gable. Intact hosts make all three finishes eligible. A roof failure makes both the structural roof and its hosted shingle finish lose their awards. The finishes add 565 USD and about 403.44 lbf. Round the combined weight for display.
 - **Vulnerable roof.** The roof rests directly on both wall heads through weak eave joints. The floor still holds the figure under the roof. Losing both eaves frees the roof and removes the only overhead shelter. Tune and verify that the moving roof reaches the figure with fatal contact at magnitude 9 (dimensionless).
@@ -150,7 +152,7 @@ The same commands cover Stage C. The editor tests build and edit a reference-siz
 | Gravity stability | The stable anchored house settles without growing motion or detached joints. The unsupported diagnostic loses its initial elevation under its own weight and reports the missing ground support. | Stage D |
 | Earthquake input | For each magnitude, measured ground acceleration is within 1% of its table target. Verify that derived displacement, velocity, and acceleration remain consistent and that the field/grid motion follows the kinematic ground body. | Stage E |
 | Joint failure | A connection at 90% capacity remains intact. Connections at 100% and 110% fail after 0.05 s of uninterrupted overload; a below-capacity step resets the exposure. Broken welds leave visible red crosses, detached pieces remain physical, and failures retain their original member IDs. | Stage E |
-| Stress and animation | Member tint follows its highest connection utilization, and the visible `Connection utilization (%)` legend remains available through results. The weak reference breaks a connection at magnitude 9 (dimensionless), while the stable reference remains connected under the same seeded motion. | Stage E |
+| Stress and animation | Member tint follows its highest connection utilization, and the visible `Connection utilization (%)` legend remains available through results. The stable reference loses its ground anchor at magnitude 9 (dimensionless), the weak reference loses connections, and the stable reference remains intact at magnitude 4 (dimensionless). | Stage E |
 | Repeatability and visibility | Repeating a house, seed, and magnitude reproduces its break events and final physics state. Fixed-step results do not depend on rendering cadence, and hidden-tab time does not advance or trigger catch-up steps after return. | Stage E |
 | House result | Stable connected shelter passes. Insufficient intact members, lost coverage or support, and continuing motion produce specific failures. Check both sides of each numeric threshold and equality. | Stage F |
 | Figure result | Protected figure survives. Controlled impacts and crushing contacts exercise both sides and equality at each boundary. Ordinary floor contact is safe. Check the vulnerable roof and a house failure with a surviving figure. | Stage F |

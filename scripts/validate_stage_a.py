@@ -163,7 +163,8 @@ def validate_reference(name, design, catalog, rules, interfaces):
         x, y = placement["originIn"]
         assert isfinite(x) and isfinite(y) and y >= editor["groundYIn"], (name, member)
     assert members.keys().isdisjoint(design["finishes"]), name
-    assert str(design["magnitude"]) in rules["earthquake"]["peakGroundAccelerationFtPerS2ByMagnitude"], name
+    earthquake = rules["earthquake"]
+    assert earthquake["minimumMagnitude"] <= design["magnitude"] <= earthquake["maximumMagnitude"], name
     anchored, all_seated = validate_joints(design, parts, interfaces, editor["groundYIn"])
     finish_cost, finish_weight = validate_finishes(design, parts, catalog)
 
@@ -223,9 +224,15 @@ def validate_fixture_variants(designs):
 
 def validate_rules_and_scores(rules, examples):
     earthquake = rules["earthquake"]
-    assert earthquake["peakGroundAccelerationFtPerS2ByMagnitude"] == {
-        "4": 1.6, "5": 3.2, "6": 6.4, "7": 12.9, "8": 19.3, "9": 25.7,
-    }
+    assert earthquake["minimumMagnitude"] == earthquake["referenceMagnitude"] == earthquake["defaultMagnitude"] == 4
+    assert earthquake["maximumMagnitude"] == 9
+    assert earthquake["referencePeakGroundAccelerationFtPerS2"] == 1.6
+    assert earthquake["amplitudeMultiplierPerMagnitude"] == 10
+    for magnitude in range(earthquake["minimumMagnitude"], earthquake["maximumMagnitude"] + 1):
+        target = earthquake["referencePeakGroundAccelerationFtPerS2"] * (
+            earthquake["amplitudeMultiplierPerMagnitude"] ** (magnitude - earthquake["referenceMagnitude"])
+        )
+        assert target == 1.6 * 10 ** (magnitude - 4)
     assert earthquake["defaultMagnitude"] == 4 and earthquake["shakingS"] == 12 and earthquake["postShakeSettlingS"] == 5
     assert earthquake["seed"] == 270 and earthquake["waveform"]["envelopeSinePower"] == 4
     components = earthquake["waveform"]["components"]

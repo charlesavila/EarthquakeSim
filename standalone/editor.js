@@ -44,7 +44,12 @@
 		},
 		earthquake: {
 			"defaultMagnitude": 4,
+			"minimumMagnitude": 4,
+			"maximumMagnitude": 9,
+			"referenceMagnitude": 4,
 			"seed": 270,
+			"referencePeakGroundAccelerationFtPerS2": 1.6,
+			"amplitudeMultiplierPerMagnitude": 10,
 			"shakingS": 12,
 			"postShakeSettlingS": 5,
 			"waveform": {
@@ -63,14 +68,6 @@
 						"relativeDisplacementAmplitude": .15
 					}
 				]
-			},
-			"peakGroundAccelerationFtPerS2ByMagnitude": {
-				"4": 1.6,
-				"5": 3.2,
-				"6": 6.4,
-				"7": 12.9,
-				"8": 19.3,
-				"9": 25.7
 			}
 		},
 		houseOutcome: {
@@ -12270,6 +12267,7 @@
 	// src/earthquake.ts
 	var dt = 1 / rules_default.physics.stepsPerSecond;
 	var earthquake = rules_default.earthquake;
+	var earthquakeMagnitudes = Array.from({ length: earthquake.maximumMagnitude - earthquake.minimumMagnitude + 1 }, (_, index) => earthquake.minimumMagnitude + index);
 	function deterministicPhases() {
 		let state = earthquake.seed >>> 0;
 		return earthquake.waveform.components.map(() => {
@@ -12285,9 +12283,8 @@
 		scale;
 		constructor(magnitude) {
 			this.magnitude = magnitude;
-			const key = String(magnitude);
-			const target = Number.isInteger(magnitude) && Object.hasOwn(earthquake.peakGroundAccelerationFtPerS2ByMagnitude, key) ? earthquake.peakGroundAccelerationFtPerS2ByMagnitude[key] : void 0;
-			if (target === void 0) throw new RangeError(`Unsupported earthquake magnitude: ${magnitude}.`);
+			if (!Number.isInteger(magnitude) || magnitude < earthquake.minimumMagnitude || magnitude > earthquake.maximumMagnitude) throw new RangeError(`Unsupported earthquake magnitude: ${magnitude} (${rules_default.units.magnitude}).`);
+			const target = earthquake.referencePeakGroundAccelerationFtPerS2 * earthquake.amplitudeMultiplierPerMagnitude ** (magnitude - earthquake.referenceMagnitude);
 			this.targetPeakGroundAccelerationFtPerS2 = target;
 			let previousVelocity = 0;
 			let peakAcceleration = 0;
@@ -13272,8 +13269,7 @@
 			figure
 		});
 	});
-	var magnitudes = Object.keys(rules_default.earthquake.peakGroundAccelerationFtPerS2ByMagnitude);
-	magnitude.replaceChildren(...magnitudes.map((value) => new Option(`Magnitude ${value} (${rules_default.units.magnitude})`, value)));
+	magnitude.replaceChildren(...earthquakeMagnitudes.map((value) => new Option(`Magnitude ${value} (${rules_default.units.magnitude})`, String(value))));
 	magnitude.value = String(rules_default.earthquake.defaultMagnitude);
 	document.getElementById("grid-spacing").textContent = `${gridFt} ft`;
 	document.getElementById("ground-elevation").textContent = `${groundFt} ft`;

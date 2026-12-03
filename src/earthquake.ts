@@ -5,6 +5,11 @@ import type { BrokenConnection } from './physics';
 const dt = 1 / rules.physics.stepsPerSecond;
 const earthquake = rules.earthquake;
 
+export const earthquakeMagnitudes = Array.from(
+  { length: earthquake.maximumMagnitude - earthquake.minimumMagnitude + 1 },
+  (_, index) => earthquake.minimumMagnitude + index,
+);
+
 export type EarthquakeSample = {
   displacementFt: number;
   velocityFtPerS: number;
@@ -26,11 +31,11 @@ export class EarthquakeWaveform {
   private readonly scale: number;
 
   constructor(readonly magnitude: number) {
-    const key = String(magnitude) as keyof typeof earthquake.peakGroundAccelerationFtPerS2ByMagnitude;
-    const target = Number.isInteger(magnitude) && Object.hasOwn(earthquake.peakGroundAccelerationFtPerS2ByMagnitude, key)
-      ? earthquake.peakGroundAccelerationFtPerS2ByMagnitude[key]
-      : undefined;
-    if (target === undefined) throw new RangeError(`Unsupported earthquake magnitude: ${magnitude}.`);
+    if (!Number.isInteger(magnitude) || magnitude < earthquake.minimumMagnitude || magnitude > earthquake.maximumMagnitude) {
+      throw new RangeError(`Unsupported earthquake magnitude: ${magnitude} (${rules.units.magnitude}).`);
+    }
+    const target = earthquake.referencePeakGroundAccelerationFtPerS2
+      * earthquake.amplitudeMultiplierPerMagnitude ** (magnitude - earthquake.referenceMagnitude);
     this.targetPeakGroundAccelerationFtPerS2 = target;
 
     let previousVelocity = 0;

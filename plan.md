@@ -143,6 +143,7 @@ Use mechanical fixtures whose expected loads are independent of the implementati
 ### What will be done
 
 - Add whole-number magnitude settings from magnitude 4 through magnitude 9, each labeled as dimensionless.
+- Scale target wave amplitude tenfold per whole magnitude step from a magnitude 4 baseline. This is an intentionally aggressive game rule, not a prediction of local ground acceleration.
 - Generate repeatable horizontal ground motion from a fixed seed and a smooth waveform envelope. Store displacement, velocity, and acceleration consistently so the visible moving ground matches the physical input.
 - Drive a kinematic ground body and its attached foundations; avoid applying a second copy of earthquake loading through additional inertial forces.
 - Use the proposed game-difficulty table below. Shaking lasts 12 s, followed by a settling period of 5 s. Keep waveform shape and duration fixed when comparing difficulty levels.
@@ -154,19 +155,19 @@ Use mechanical fixtures whose expected loads are independent of the implementati
 | Magnitude (dimensionless) | Target peak ground acceleration (ft/s²) |
 | --- | --- |
 | 4 | 1.6 |
-| 5 | 3.2 |
-| 6 | 6.4 |
-| 7 | 12.9 |
-| 8 | 19.3 |
-| 9 | 25.7 |
+| 5 | 16 |
+| 6 | 160 |
+| 7 | 1,600 |
+| 8 | 16,000 |
+| 9 | 160,000 |
 
 These are proposed game settings, not a physical conversion from earthquake magnitude to site acceleration. Actual local shaking also depends on distance and ground conditions, as explained by [USGS](https://www.usgs.gov/programs/earthquake-hazards/earthquake-magnitude-energy-release-and-shaking-intensity). Label the selector `Earthquake difficulty (magnitude)` and explain that its shaking settings are simplified for the game.
 
 ### How we will test it
 
-Run the same stable house at the lowest and highest difficulty with the same seed. Confirm that measured input acceleration matches the selected table entry within a relative error of 1% and that visible ground movement agrees with that input.
+Run the same stable house at magnitudes 4 and 9 (dimensionless) with the same seed. Confirm the target amplitude increases tenfold per whole magnitude step, measured input acceleration matches its configured target within a relative error of 1%, the standard house remains intact at magnitude 4, and magnitude 9 breaks its ground anchor so no structural members remain anchored. Verify that weak connections also break under magnitude 9 input.
 
-Run a deliberately weak-joint fixture and a reinforced fixture under identical motion. Check the logged demand against the capacity, watch the weak connection become red and break, and confirm that falling pieces collide instead of disappearing. The weak fixture should fail under its prescribed test input while the reinforced fixture remains connected.
+Run deliberately weak and standard-connection fixtures under identical magnitude 9 input. Check the logged demand against the capacity, watch overloaded connections become red and break, and confirm that falling pieces collide instead of disappearing.
 
 Repeat the run with different rendering rates. Physics outcomes and final scores should remain unchanged in the same browser and build. Pause simulation time when the tab is hidden instead of performing a large catch-up step on return.
 
@@ -265,8 +266,8 @@ The material library contains the current validation cases, including the Stage 
 | Force and moment | The 100 lbf end load at a span of 10 ft produces support shear of 100 lbf and moment of 1,000 lbf·ft, each within a relative error of 5%. | Stage D |
 | Failure threshold | A shear demand of 90 lbf against capacity of 100 lbf remains intact; demands of 100 lbf and 110 lbf fail after the prescribed continuous exposure duration. Shorter overloads and timer resets are checked separately. | Stage D evaluator; Stage E integration |
 | Gravity stability | A stable anchored reference house settles without spontaneous growing motion; the unsupported structural fixture fails under its own weight with a clear reason. | Stage D |
-| Earthquake input | Each allowed magnitude uses its configured waveform. Measured peak acceleration matches the table within a relative error of 1%; input is applied only once. | Stage E |
-| Damage and animation | Utilization drives the legend and red stress tint. The weak reference connection breaks, fragments collide, and the reinforced fixture survives the same prescribed input. | Stage E |
+| Earthquake input | Each allowed magnitude uses the configured waveform. Target amplitude is tenfold per magnitude step, measured peak acceleration matches the target within a relative error of 1%, and input is applied only once. | Stage E |
+| Damage and animation | Utilization drives the legend and red stress tint. The stable reference loses its ground anchor at magnitude 9 (dimensionless), weak reference joints break, fragments collide, and the stable reference remains intact at magnitude 4 (dimensionless). | Stage E |
 | Repeatability | Repeating the same house, seed, and difficulty in the same browser/build produces the same break events and score. Rendering-rate changes and hidden-tab pauses do not change the outcome. | Stage E |
 | House result | Stable, connected shelter passes. Insufficient intact structure, lost shelter, or continuing structural motion fails with a specific explanation. Test immediately below, at, and above the percentage/speed boundaries. | Stage F |
 | Figure result | Protected reference figure survives; controlled impact/crushing fixtures trigger the configured boundaries; safe floor support does not. House and figure outcomes are independent. | Stage F |

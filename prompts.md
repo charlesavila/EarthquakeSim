@@ -90,3 +90,10 @@
 - Asked: Build Stage E from the project plan.
 - Changed: Added a seeded, magnitude-scaled earthquake waveform and drove the kinematic ground from its fixed-step velocity. Added sustained connection failure, persistent member identities, stress tinting and broken-joint markers, fixed-step animation with hidden-tab pause, in-game shaking guidance, browser and mechanical tests, and Stage E validation notes. Regenerated the standalone editor bundle.
 - Worked: Stage A validation and all 34 unit tests passed. The production build passed; earthquake progress, weak-joint breakage, visibility pause, and the magnitude checks passed. The full browser suite has 11 of 12 tests passing; the remaining failure is the previously observed wall-move case where Start Test stays disabled after ArrowRight.
+
+## Request: Make magnitude scaling logarithmic
+
+- Entered by: Charles (from git config user.name).
+- Asked: Make the magnitude scale logarithmic like in real life and make magnitude 9 destroy just about any design. Selected tenfold wave amplitude per whole magnitude step, retaining the magnitude 4 baseline of 1.6 ft/s².
+- Changed: Replaced the fixed acceleration table with a configured tenfold-per-step scale for magnitudes 4 through 9, yielding 160,000 ft/s² at magnitude 9. Updated waveform tests, reference-design expectations, Stage A rule validation, the plan and material-library guidance, and regenerated the standalone editor.
+- Worked: Stage A validation and all 34 unit tests passed. The standard reference remains anchored at magnitude 4 and loses its ground anchor at magnitude 9; the weak reference also fails at magnitude 9, with deterministic replay. The production typecheck/build passed. The full browser suite passed 11 of 12 cases, including the magnitude 9 earthquake case; the remaining failure is the previously observed, unrelated wall-move test where Start Test stays disabled after ArrowRight.

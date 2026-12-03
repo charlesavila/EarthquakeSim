@@ -9,7 +9,7 @@ import { changeMemberMaterial, containsPoint, emptyHouse, FIGURE_ID, finishIssue
   reshapeMember, validateHouse, worldToLocal } from './house';
 import type { House, Issue, Member, Point, Rotation } from './house';
 import { figureAt, finishAt, memberAt, objectAt, placementHandle } from './placement';
-import { EarthquakeSimulation } from './earthquake';
+import { earthquakeMagnitudes, EarthquakeSimulation } from './earthquake';
 import { createHousePhysics, memberVerticesIn, settlePhysicsUnderGravity } from './physics';
 import { resizeHandles, resizeWithKey, resizeWithSnap } from './resize';
 import type { ResizeEdge } from './resize';
@@ -547,8 +547,8 @@ document.getElementById('load-reference')!.addEventListener('click', () => {
   updateHouse({ members, finishes, joints, figure });
 });
 
-const magnitudes = Object.keys(rules.earthquake.peakGroundAccelerationFtPerS2ByMagnitude);
-magnitude.replaceChildren(...magnitudes.map((value) => new Option(`Magnitude ${value} (${rules.units.magnitude})`, value)));
+magnitude.replaceChildren(...earthquakeMagnitudes.map((value) =>
+  new Option(`Magnitude ${value} (${rules.units.magnitude})`, String(value))));
 magnitude.value = String(rules.earthquake.defaultMagnitude);
 document.getElementById('grid-spacing')!.textContent = `${gridFt} ft`;
 document.getElementById('ground-elevation')!.textContent = `${groundFt} ft`;
