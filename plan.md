@@ -218,6 +218,12 @@ Check the scoring examples by hand against the results screen. Verify that break
 
 **Complete when:** outcome rules match the fixtures, scoring matches independent arithmetic, and the full build-test-results-edit loop works.
 
+### Implementation status
+
+Stage F is implemented. The final report evaluates anchored/intact members, floor support, shelter coverage, and the final earthquake settling window; it displays independent house and figure outcomes, the full points calculation, and specific house failure reasons. **Test Again** builds a fresh physics simulation from the unchanged editor design.
+
+For a browser walkthrough, load **Stable anchored**, keep magnitude 4 (dimensionless), and start the test. Expect a house pass, 6 of 6 intact structural members, no eligible finishes, and 125 points. Select **Test Again** and verify the same result; choose **Edit House** to return to the original 2,875 USD design. [Results implementation](src/results.ts)
+
 ## Stage G: Finish the presentation and everyday interactions
 
 ### What will be done

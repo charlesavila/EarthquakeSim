@@ -77,7 +77,7 @@ export type BrokenConnection = {
 
 export type FigurePose = {
   head: { centerIn: Point; radiusIn: number };
-  segments: Array<{ startIn: Point; endIn: Point; widthIn: number }>;
+  segments: Array<{ name: string; startIn: Point; endIn: Point; widthIn: number }>;
 };
 
 export type FigureOutcome = { survived: boolean; deathReason: string | null };
@@ -213,6 +213,7 @@ export class StructuralPhysics {
   private readonly broken = new Map<string, BrokenConnection>();
   private readonly failureExposure = new ConnectionFailureExposure();
   private readonly figureParts = new Map<Body, FigureBodyRecord>();
+  private readonly figureSupportContacts = new Map<Contact, string>();
   private readonly figureClosingSpeedsFtPerS = new Map<Contact, number>();
   private readonly figureContactNormals: Point[] = [];
   private figureSurvival?: FigureSurvivalMonitor;
@@ -228,6 +229,8 @@ export class StructuralPhysics {
       position: new Vec2(0, -groundHalfHeightM),
     });
     this.ground.createFixture(new BoxShape(100, groundHalfHeightM), { friction: 0.8 });
+    this.world.on('begin-contact', (contact) => this.recordFigureSupport(contact));
+    this.world.on('end-contact', (contact) => this.figureSupportContacts.delete(contact));
     this.world.on('pre-solve', (contact) => this.recordFigureApproach(contact));
     this.world.on('post-solve', (contact, impulse) => this.recordFigureImpact(contact, impulse));
   }
@@ -349,6 +352,7 @@ export class StructuralPhysics {
         const start = record.body.getWorldPoint(new Vec2(-halfLengthM, 0));
         const end = record.body.getWorldPoint(new Vec2(halfLengthM, 0));
         segments.push({
+          name: record.name,
           startIn: [start.x / metresPerInch, start.y / metresPerInch],
           endIn: [end.x / metresPerInch, end.y / metresPerInch],
           widthIn: record.widthIn,
@@ -361,6 +365,10 @@ export class StructuralPhysics {
 
   figureOutcome(): FigureOutcome | null {
     return this.figureSurvival?.result() ?? null;
+  }
+
+  figureSupportedBy(memberId: string) {
+    return [...this.figureSupportContacts.values()].includes(memberId);
   }
 
   setGroundVelocityFtPerS(velocityFtPerS: number) {
@@ -585,6 +593,20 @@ export class StructuralPhysics {
       };
     }
     return undefined;
+  }
+
+  private recordFigureSupport(contact: Contact) {
+    const bodyA = contact.getFixtureA().getBody();
+    const bodyB = contact.getFixtureB().getBody();
+    const figureA = this.figureParts.get(bodyA);
+    const figureB = this.figureParts.get(bodyB);
+    if (figureA?.name.startsWith('foot')) {
+      const supportId = [...this.bodies].find(([, body]) => body === bodyB)?.[0];
+      if (supportId) this.figureSupportContacts.set(contact, supportId);
+    } else if (figureB?.name.startsWith('foot')) {
+      const supportId = [...this.bodies].find(([, body]) => body === bodyA)?.[0];
+      if (supportId) this.figureSupportContacts.set(contact, supportId);
+    }
   }
 
   private recordFigureApproach(contact: Contact) {

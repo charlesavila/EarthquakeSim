@@ -111,3 +111,10 @@
 - Asked: Make the stick figure ragdoll so its limbs move independently and report whether it died.
 - Changed: Added separate head, torso, arm, leg, and foot physics bodies with revolute joints; rendered their live poses; tracked fatal head/torso impacts, sustained opposing crushing, and leaving the playable scene; and added survival status and cause to the final gravity-failure and earthquake reports. Included the figure's weight in physics and adjusted the weak wall-base shear preset so its reference remains testable through the earthquake. Added focused physics and browser assertions and updated Stage F guidance.
 - Worked: Stage A validation, all 39 unit tests, and the production typecheck/build passed. The ragdoll browser scenario and magnitude 9 report passed. The full browser suite passed 11 of 12 cases; its only failure is the previously known, unrelated wall-move case where Start Test remains disabled after ArrowRight.
+
+## Request to build Stage F
+
+- Entered by: Charles (from git config user.name).
+- Asked: Build Stage F from the project plan.
+- Changed: Added final house pass/fail evaluation for anchored structure, figure support, overhead shelter, and motion in the final settling window. Added the documented score calculation and detailed results, outcome styling and confetti, and Test Again from the unchanged editable design. Added focused unit and browser coverage, updated the Stage F walkthrough and validation cases, and regenerated the standalone editor bundle.
+- Worked: All 43 unit tests, typecheck, production and standalone builds, Stage A validation, and the Stage F browser scenario passed, including the 125-point stable-house result and deterministic retry. The full browser suite passed 12 of 13 cases; its only failure is the previously known wall-move case where Start Test remains disabled after ArrowRight.

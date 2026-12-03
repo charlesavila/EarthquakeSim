@@ -11,6 +11,7 @@ import type { House, Issue, Member, Point, Rotation } from './house';
 import { figureAt, finishAt, memberAt, objectAt, placementHandle } from './placement';
 import { earthquakeMagnitudes, EarthquakeSimulation } from './earthquake';
 import { createHousePhysics, memberVerticesIn, settlePhysicsUnderGravity } from './physics';
+import { evaluateHouseOutcome } from './results';
 import { resizeHandles, resizeWithKey, resizeWithSnap } from './resize';
 import type { ResizeEdge } from './resize';
 import { createRunFlow } from './run-flow';
@@ -36,7 +37,10 @@ const testHelp = document.getElementById('test-help')!;
 const runPanel = document.getElementById('run-panel')!;
 const runTitle = document.getElementById('run-title')!;
 const runSummary = document.getElementById('run-summary')!;
+const houseResult = document.getElementById('house-result')!;
+const resultConfetti = document.getElementById('result-confetti')!;
 const editHouse = document.querySelector<HTMLButtonElement>('#edit-house')!;
+const testAgain = document.querySelector<HTMLButtonElement>('#test-again')!;
 const canvas = document.querySelector<HTMLCanvasElement>('#site-canvas')!;
 const tools = document.querySelector<HTMLElement>('.scene-tools')!;
 const selectButton = document.querySelector<HTMLButtonElement>('#select-tool')!;
@@ -84,6 +88,54 @@ function selectedMember() {
 
 function describePosition([x, y]: Point) {
   return `X ${number.format(x)} in · Y ${number.format(y)} in`;
+}
+
+function resetResultPanel() {
+  houseResult.hidden = true;
+  houseResult.textContent = '';
+  delete houseResult.dataset.outcome;
+  resultConfetti.hidden = true;
+  resultConfetti.replaceChildren();
+}
+
+function showHouseEvaluation(evaluation: ReturnType<typeof evaluateHouseOutcome>, design: House) {
+  houseResult.hidden = false;
+  houseResult.dataset.outcome = evaluation.passed ? 'pass' : 'fail';
+  houseResult.textContent = evaluation.passed ? 'House passed.' : 'House failed.';
+  resultConfetti.hidden = !evaluation.passed;
+  if (evaluation.passed) {
+    const colors = ['#e7b647', '#dc5d4b', '#41845a', '#5785bc', '#b96ca2'];
+    resultConfetti.replaceChildren(...Array.from({ length: 32 }, (_, index) => {
+      const piece = document.createElement('span');
+      piece.className = 'confetti-piece';
+      piece.style.left = `${(index * 37) % 101}%`;
+      piece.style.backgroundColor = colors[index % colors.length];
+      piece.style.animationDelay = `${(index % 8) * 0.07}s`;
+      return piece;
+    }));
+  } else {
+    resultConfetti.replaceChildren();
+  }
+
+  const score = evaluation.score;
+  const details = [
+    `Intact structural members: ${evaluation.intactMemberIds.length} of ${Object.keys(design.members).length} members.`,
+    `Failed structural members: ${evaluation.failedMemberIds.length} of ${Object.keys(design.members).length} members.`,
+    `Eligible finishes: ${evaluation.eligibleFinishIds.length} of ${Object.keys(design.finishes).length} finishes.`,
+    `Original construction cost: ${costLabel(houseCost(design))}.`,
+    `Score: ${score.score} points.`,
+    `Score breakdown: ${number.format(score.memberPoints)} member points + ${number.format(score.finishPoints)} finish points`
+      + ` - ${number.format(score.costPenaltyPoints)} cost penalty points = ${number.format(score.netPoints)} net points;`
+      + ` multiplied by magnitude ${number.format(score.magnitude)} (${rules.units.magnitude}) gives`
+      + ` ${number.format(score.unroundedScore)} points, rounded to ${score.score} points.`,
+    ...(evaluation.settlement ? [
+      `Final ${rules.houseOutcome.finalSettledWindowS} s settling window: maximum speed`
+        + ` ${number.format(evaluation.settlement.maximumSpeedFtPerS)} ft/s; maximum angular speed`
+        + ` ${number.format(evaluation.settlement.maximumAngularSpeedDegPerS)} deg/s.`,
+    ] : []),
+    ...evaluation.failureReasons.map((reason) => `House failure reason: ${reason}`),
+  ];
+  return details;
 }
 
 function updateOptions(selectedCategory: Category, preferred?: PartId) {
@@ -560,9 +612,15 @@ function showPhase(next: Phase) {
   placementHelp.hidden = !editing;
   runPanel.hidden = editing;
   editHouse.hidden = next !== 'results';
+  testAgain.hidden = next !== 'results';
+  houseResult.hidden = next !== 'results' || !houseResult.textContent;
+  resultConfetti.hidden = next !== 'results' || houseResult.dataset.outcome !== 'pass';
   stressLegend.hidden = editing;
   pointer = undefined;
-  if (editing) editorTitle.focus();
+  if (editing) {
+    resetResultPanel();
+    editorTitle.focus();
+  }
   else runTitle.focus();
   refreshPreview();
 }
@@ -627,19 +685,22 @@ function animateEarthquake(simulation: EarthquakeSimulation) {
   });
 }
 
-startTest.addEventListener('click', () => {
-  issue = validateHouse(house);
-  if (issue) {
-    render();
-    return;
+function startHouseTest(retry = false) {
+  if (!retry) {
+    issue = validateHouse(house);
+    if (issue) {
+      render();
+      return;
+    }
   }
   const design = structuredClone(house);
   const selectedMagnitude = Number(magnitude.value);
   simulationHouse = design;
   activePhysics = undefined;
   groundOffsetIn = 0;
+  resetResultPanel();
   runSummary.textContent = 'Preparing the physics model from the editable house.';
-  void runFlow.start({
+  const runner = {
     async prepare() {
       activePhysics = createHousePhysics(design);
     },
@@ -657,11 +718,17 @@ startTest.addEventListener('click', () => {
       ];
       if (gravity.failureReasons.length) {
         runTitle.textContent = 'Self-weight failure';
-        const outcome = physics.figureOutcome();
-        const figureSummary = outcome
-          ? `Figure survived: ${outcome.survived ? 'Yes' : 'No'}${outcome.deathReason ? ` (${outcome.deathReason})` : ''}.`
+        const evaluation = evaluateHouseOutcome(design, physics, selectedMagnitude, undefined, gravity.failureReasons);
+        const figureOutcome = physics.figureOutcome();
+        const figureSummary = figureOutcome
+          ? `Figure survived: ${figureOutcome.survived ? 'Yes' : 'No'}${figureOutcome.deathReason ? ` (${figureOutcome.deathReason})` : ''}.`
           : '';
-        runSummary.textContent = [...initialSummary, ...gravity.failureReasons, figureSummary].filter(Boolean).join(' ');
+        runSummary.textContent = [
+          ...initialSummary,
+          `Earthquake difficulty: ${selectedMagnitude} (${rules.units.magnitude}).`,
+          ...showHouseEvaluation(evaluation, design),
+          figureSummary,
+        ].filter(Boolean).join(' ');
         return;
       }
       const earthquakeSimulation = new EarthquakeSimulation(physics, selectedMagnitude);
@@ -670,6 +737,8 @@ startTest.addEventListener('click', () => {
       refreshScene?.();
       await animateEarthquake(earthquakeSimulation);
       const result = earthquakeSimulation.result();
+      const evaluation = evaluateHouseOutcome(design, physics, result.magnitude,
+        (memberIds) => earthquakeSimulation.finalSettlementFor(memberIds));
       runTitle.textContent = 'Earthquake test complete';
       runSummary.textContent = [
         ...initialSummary,
@@ -679,13 +748,16 @@ startTest.addEventListener('click', () => {
         `Measured peak ground acceleration: ${number.format(result.measuredPeakGroundAccelerationFtPerS2)} ft/s².`,
         `Maximum ground displacement: ${number.format(result.maximumGroundDisplacementIn)} in.`,
         `Broken connections: ${result.brokenConnections.length}.`,
-        `Failed structural members: ${result.failedMemberIds.length} of ${gravity.totalMemberCount} members.`,
+        `Failed structural members: ${evaluation.failedMemberIds.length} of ${gravity.totalMemberCount} members.`,
         `Maximum connection utilization: ${number.format(result.maximumConnectionUtilization * 100)}%.`,
         `Figure survived: ${result.figureOutcome?.survived ? 'Yes' : 'No'}${result.figureOutcome?.deathReason ? ` (${result.figureOutcome.deathReason})` : ''}.`,
+        ...showHouseEvaluation(evaluation, design),
         'The final structure remains visible for review.',
       ].join(' ');
     },
-  }).catch((error: unknown) => {
+  };
+  const run = retry ? runFlow.retry(runner) : runFlow.start(runner);
+  void run.catch((error: unknown) => {
     const reason = error instanceof Error ? error.message : 'Unknown physics error.';
     activePhysics = undefined;
     simulationHouse = undefined;
@@ -694,7 +766,10 @@ startTest.addEventListener('click', () => {
     runSummary.textContent = `The simulation stopped: ${reason} The editable design is preserved. Choose Edit House to return.`;
     showPhase('results');
   });
-});
+}
+
+startTest.addEventListener('click', () => startHouseTest());
+testAgain.addEventListener('click', () => startHouseTest(true));
 editHouse.addEventListener('click', () => {
   activePhysics = undefined;
   simulationHouse = undefined;

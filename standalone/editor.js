@@ -12029,6 +12029,7 @@
 		broken = /* @__PURE__ */ new Map();
 		failureExposure = new ConnectionFailureExposure();
 		figureParts = /* @__PURE__ */ new Map();
+		figureSupportContacts = /* @__PURE__ */ new Map();
 		figureClosingSpeedsFtPerS = /* @__PURE__ */ new Map();
 		figureContactNormals = [];
 		figureSurvival;
@@ -12043,6 +12044,8 @@
 				position: new Vec2(0, -.5)
 			});
 			this.ground.createFixture(new BoxShape(100, groundHalfHeightM), { friction: .8 });
+			this.world.on("begin-contact", (contact) => this.recordFigureSupport(contact));
+			this.world.on("end-contact", (contact) => this.figureSupportContacts.delete(contact));
 			this.world.on("pre-solve", (contact) => this.recordFigureApproach(contact));
 			this.world.on("post-solve", (contact, impulse) => this.recordFigureImpact(contact, impulse));
 		}
@@ -12169,6 +12172,7 @@
 					const start = record.body.getWorldPoint(new Vec2(-halfLengthM, 0));
 					const end = record.body.getWorldPoint(new Vec2(halfLengthM, 0));
 					segments.push({
+						name: record.name,
 						startIn: [start.x / metresPerInch, start.y / metresPerInch],
 						endIn: [end.x / metresPerInch, end.y / metresPerInch],
 						widthIn: record.widthIn
@@ -12183,6 +12187,9 @@
 		}
 		figureOutcome() {
 			return this.figureSurvival?.result() ?? null;
+		}
+		figureSupportedBy(memberId) {
+			return [...this.figureSupportContacts.values()].includes(memberId);
 		}
 		setGroundVelocityFtPerS(velocityFtPerS) {
 			assertFinite("ground velocity", velocityFtPerS);
@@ -12373,6 +12380,19 @@
 				};
 			}
 		}
+		recordFigureSupport(contact) {
+			const bodyA = contact.getFixtureA().getBody();
+			const bodyB = contact.getFixtureB().getBody();
+			const figureA = this.figureParts.get(bodyA);
+			const figureB = this.figureParts.get(bodyB);
+			if (figureA?.name.startsWith("foot")) {
+				const supportId = [...this.bodies].find(([, body]) => body === bodyB)?.[0];
+				if (supportId) this.figureSupportContacts.set(contact, supportId);
+			} else if (figureB?.name.startsWith("foot")) {
+				const supportId = [...this.bodies].find(([, body]) => body === bodyA)?.[0];
+				if (supportId) this.figureSupportContacts.set(contact, supportId);
+			}
+		}
 		recordFigureApproach(contact) {
 			const info = this.figureContact(contact);
 			if (!info) return;
@@ -12507,6 +12527,120 @@
 			maximumUnanchoredDropIn
 		};
 	}
+	// src/results.ts
+	var FinalSettlementWindow = class {
+		requiredSteps = Math.round(rules_default.houseOutcome.finalSettledWindowS * rules_default.physics.stepsPerSecond);
+		samples = [];
+		record(motionByMember) {
+			this.samples.push(new Map(motionByMember));
+			if (this.samples.length > this.requiredSteps) this.samples.shift();
+		}
+		evaluate(memberIds) {
+			const unsettled = /* @__PURE__ */ new Set();
+			let maximumSpeedFtPerS = 0;
+			let maximumAngularSpeedDegPerS = 0;
+			if (this.samples.length < this.requiredSteps || memberIds.length === 0) memberIds.forEach((id) => unsettled.add(id));
+			for (const sample of this.samples) for (const id of memberIds) {
+				const motion = sample.get(id);
+				if (!motion) {
+					unsettled.add(id);
+					continue;
+				}
+				maximumSpeedFtPerS = Math.max(maximumSpeedFtPerS, motion.speedFtPerS);
+				maximumAngularSpeedDegPerS = Math.max(maximumAngularSpeedDegPerS, motion.angularSpeedDegPerS);
+				if (motion.speedFtPerS > rules_default.houseOutcome.maxSettledSpeedFtPerS || motion.angularSpeedDegPerS > rules_default.houseOutcome.maxSettledAngularSpeedDegPerS) unsettled.add(id);
+			}
+			return {
+				settled: unsettled.size === 0,
+				maximumSpeedFtPerS,
+				maximumAngularSpeedDegPerS,
+				unsettledMemberIds: [...unsettled]
+			};
+		}
+	};
+	function assertCount(name, count) {
+		if (!Number.isInteger(count) || count < 0) throw new RangeError(`${name} must be a non-negative whole-number count.`);
+	}
+	function calculateScore(intactMemberCount, eligibleFinishCount, originalCostUsd, magnitude) {
+		assertCount("Intact member count", intactMemberCount);
+		assertCount("Eligible finish count", eligibleFinishCount);
+		if (!Number.isFinite(originalCostUsd) || originalCostUsd < 0) throw new RangeError("Original cost must be finite and non-negative.");
+		if (!Number.isFinite(magnitude) || magnitude <= 0) throw new RangeError("Magnitude must be finite and positive.");
+		const memberPoints = intactMemberCount * rules_default.scoring.pointsPerIntactMember;
+		const finishPoints = eligibleFinishCount * rules_default.scoring.pointsPerEligibleFinish;
+		const costPenaltyPoints = originalCostUsd / rules_default.scoring.costUsdPerPenaltyPoint;
+		const netPoints = memberPoints + finishPoints - costPenaltyPoints;
+		const unroundedScore = netPoints * magnitude;
+		return {
+			memberPoints,
+			finishPoints,
+			costPenaltyPoints,
+			netPoints,
+			magnitude,
+			unroundedScore,
+			score: Math.sign(unroundedScore) * Math.floor(Math.abs(unroundedScore) + .5)
+		};
+	}
+	function lowestYAtX(polygon, x) {
+		const intersections = [];
+		for (let index = 0; index < polygon.length; index += 1) {
+			const [startX, startY] = polygon[index];
+			const [endX, endY] = polygon[(index + 1) % polygon.length];
+			if (x < Math.min(startX, endX) || x > Math.max(startX, endX)) continue;
+			if (startX === endX) intersections.push(startY, endY);
+			else {
+				const proportion = (x - startX) / (endX - startX);
+				intersections.push(startY + proportion * (endY - startY));
+			}
+		}
+		return intersections.length ? Math.min(...intersections) : void 0;
+	}
+	function coveredByAnchoredShelter(house, physics, anchoredIds, intactMemberIds) {
+		const pose = physics.figurePose();
+		if (!pose) return false;
+		const centerXIn = pose.head.centerIn[0];
+		const figureTopIn = pose.head.centerIn[1] + pose.head.radiusIn;
+		const sampleXIn = [
+			centerXIn - pose.head.radiusIn,
+			centerXIn,
+			centerXIn + pose.head.radiusIn
+		];
+		return Object.entries(house.members).some(([id, member]) => {
+			const category = parts[member.part].category;
+			if (category !== "ceiling" && category !== "roof" || !anchoredIds.has(id) || !intactMemberIds.has(id)) return false;
+			const polygon = memberVerticesIn(member).map((point) => physics.worldPointIn(id, point));
+			return sampleXIn.every((x) => {
+				const lowestYIn = lowestYAtX(polygon, x);
+				return lowestYIn !== void 0 && lowestYIn > figureTopIn;
+			});
+		});
+	}
+	function evaluateHouseOutcome(house, physics, magnitude, evaluateSettlement, additionalFailureReasons = []) {
+		const memberIds = Object.keys(house.members);
+		const anchoredIds = physics.anchoredBodyIds();
+		const failedSeats = physics.failedMemberIds();
+		const intactMemberIds = memberIds.filter((id) => anchoredIds.has(id) && !failedSeats.has(id));
+		const intactSet = new Set(intactMemberIds);
+		const failedMemberIds = memberIds.filter((id) => !intactSet.has(id));
+		const eligibleFinishIds = Object.entries(house.finishes).filter(([, finish]) => intactSet.has(finish.host)).map(([id]) => id);
+		const failureReasons = [...additionalFailureReasons];
+		if ((memberIds.length ? intactMemberIds.length / memberIds.length : 0) < rules_default.houseOutcome.minIntactAnchoredRatio) failureReasons.push(`Only ${intactMemberIds.length} of ${memberIds.length} structural members remained intact and anchored; at least ${rules_default.houseOutcome.minIntactAnchoredRatio * 100}% are required.`);
+		const floorId = house.figure?.floor;
+		if (!floorId || !intactSet.has(floorId) || !physics.figureSupportedBy(floorId)) failureReasons.push("The figure is not supported by its intact, anchored floor.");
+		if (!coveredByAnchoredShelter(house, physics, anchoredIds, intactSet)) failureReasons.push("No intact, anchored ceiling or roof geometrically shelters the figure.");
+		const settlement = evaluateSettlement?.(intactMemberIds) ?? null;
+		if (evaluateSettlement && settlement && !settlement.settled) failureReasons.push(`The primary structure exceeded the final ${rules_default.houseOutcome.finalSettledWindowS} s settling limits (${settlement.maximumSpeedFtPerS.toFixed(2)} ft/s maximum speed; ${settlement.maximumAngularSpeedDegPerS.toFixed(2)} deg/s maximum angular speed).`);
+		else if (!evaluateSettlement && additionalFailureReasons.length === 0) failureReasons.push("The final earthquake settling window was not available.");
+		return {
+			passed: failureReasons.length === 0,
+			failureReasons,
+			intactMemberIds,
+			failedMemberIds,
+			eligibleFinishIds,
+			score: calculateScore(intactMemberIds.length, eligibleFinishIds.length, houseCost(house), magnitude),
+			settlement
+		};
+	}
 	// src/earthquake.ts
 	var dt = 1 / rules_default.physics.stepsPerSecond;
 	var earthquake = rules_default.earthquake;
@@ -12586,6 +12720,7 @@
 		peakGroundAccelerationFtPerS2 = 0;
 		maximumGroundDisplacementIn = 0;
 		maximumConnectionUtilization = 0;
+		settlementWindow = new FinalSettlementWindow();
 		constructor(physics, magnitude) {
 			this.physics = physics;
 			this.waveform = new EarthquakeWaveform(magnitude);
@@ -12606,12 +12741,25 @@
 		get failedMemberCount() {
 			return this.physics.failedMemberIds().size;
 		}
+		finalSettlementFor(memberIds) {
+			if (!this.complete) throw new Error("Final settlement results are available after the simulation finishes.");
+			return this.settlementWindow.evaluate(memberIds);
+		}
 		step() {
 			if (this.complete) throw new RangeError("Earthquake simulation is already complete.");
 			const startTime = this.currentTimeS;
 			const velocityFtPerS = (this.waveform.sample(startTime + dt).displacementFt - this.waveform.sample(startTime).displacementFt) / dt;
 			const accelerationFtPerS2 = (velocityFtPerS - this.previousVelocityFtPerS) / dt;
 			const reactions = this.physics.step(velocityFtPerS);
+			const motionByMember = /* @__PURE__ */ new Map();
+			for (const id of this.physics.bodyIds()) {
+				const state = this.physics.bodyState(id);
+				motionByMember.set(id, {
+					speedFtPerS: state.speedFtPerS,
+					angularSpeedDegPerS: state.angularSpeedDegPerS
+				});
+			}
+			this.settlementWindow.record(motionByMember);
 			this.previousVelocityFtPerS = velocityFtPerS;
 			this.peakGroundAccelerationFtPerS2 = Math.max(this.peakGroundAccelerationFtPerS2, Math.abs(accelerationFtPerS2));
 			this.maximumGroundDisplacementIn = Math.max(this.maximumGroundDisplacementIn, Math.abs(this.currentGroundDisplacementIn));
@@ -12745,19 +12893,26 @@
 			phase = next;
 			showPhase(phase);
 		}
+		async function execute(runner) {
+			changePhase("preparing");
+			try {
+				await runner.prepare();
+				changePhase("simulating");
+				await runner.simulate();
+				changePhase("results");
+			} catch (error) {
+				changePhase("editing");
+				throw error;
+			}
+		}
 		return {
 			async start(runner) {
 				if (phase !== "editing" || runner === null) return;
-				changePhase("preparing");
-				try {
-					await runner.prepare();
-					changePhase("simulating");
-					await runner.simulate();
-					changePhase("results");
-				} catch (error) {
-					changePhase("editing");
-					throw error;
-				}
+				await execute(runner);
+			},
+			async retry(runner) {
+				if (phase !== "results") return;
+				await execute(runner);
 			},
 			edit() {
 				if (phase === "results") changePhase("editing");
@@ -13013,7 +13168,10 @@
 	var runPanel = document.getElementById("run-panel");
 	var runTitle = document.getElementById("run-title");
 	var runSummary = document.getElementById("run-summary");
+	var houseResult = document.getElementById("house-result");
+	var resultConfetti = document.getElementById("result-confetti");
 	var editHouse = document.querySelector("#edit-house");
+	var testAgain = document.querySelector("#test-again");
 	var canvas = document.querySelector("#site-canvas");
 	var tools = document.querySelector(".scene-tools");
 	var selectButton = document.querySelector("#select-tool");
@@ -13054,6 +13212,47 @@
 	}
 	function describePosition([x, y]) {
 		return `X ${number.format(x)} in · Y ${number.format(y)} in`;
+	}
+	function resetResultPanel() {
+		houseResult.hidden = true;
+		houseResult.textContent = "";
+		delete houseResult.dataset.outcome;
+		resultConfetti.hidden = true;
+		resultConfetti.replaceChildren();
+	}
+	function showHouseEvaluation(evaluation, design) {
+		houseResult.hidden = false;
+		houseResult.dataset.outcome = evaluation.passed ? "pass" : "fail";
+		houseResult.textContent = evaluation.passed ? "House passed." : "House failed.";
+		resultConfetti.hidden = !evaluation.passed;
+		if (evaluation.passed) {
+			const colors = [
+				"#e7b647",
+				"#dc5d4b",
+				"#41845a",
+				"#5785bc",
+				"#b96ca2"
+			];
+			resultConfetti.replaceChildren(...Array.from({ length: 32 }, (_, index) => {
+				const piece = document.createElement("span");
+				piece.className = "confetti-piece";
+				piece.style.left = `${index * 37 % 101}%`;
+				piece.style.backgroundColor = colors[index % colors.length];
+				piece.style.animationDelay = `${index % 8 * .07}s`;
+				return piece;
+			}));
+		} else resultConfetti.replaceChildren();
+		const score = evaluation.score;
+		return [
+			`Intact structural members: ${evaluation.intactMemberIds.length} of ${Object.keys(design.members).length} members.`,
+			`Failed structural members: ${evaluation.failedMemberIds.length} of ${Object.keys(design.members).length} members.`,
+			`Eligible finishes: ${evaluation.eligibleFinishIds.length} of ${Object.keys(design.finishes).length} finishes.`,
+			`Original construction cost: ${costLabel(houseCost(design))}.`,
+			`Score: ${score.score} points.`,
+			`Score breakdown: ${number.format(score.memberPoints)} member points + ${number.format(score.finishPoints)} finish points - ${number.format(score.costPenaltyPoints)} cost penalty points = ${number.format(score.netPoints)} net points; multiplied by magnitude ${number.format(score.magnitude)} (${rules_default.units.magnitude}) gives ${number.format(score.unroundedScore)} points, rounded to ${score.score} points.`,
+			...evaluation.settlement ? [`Final ${rules_default.houseOutcome.finalSettledWindowS} s settling window: maximum speed ${number.format(evaluation.settlement.maximumSpeedFtPerS)} ft/s; maximum angular speed ${number.format(evaluation.settlement.maximumAngularSpeedDegPerS)} deg/s.`] : [],
+			...evaluation.failureReasons.map((reason) => `House failure reason: ${reason}`)
+		];
 	}
 	function updateOptions(selectedCategory, preferred) {
 		category = selectedCategory;
@@ -13542,10 +13741,15 @@
 		placementHelp.hidden = !editing;
 		runPanel.hidden = editing;
 		editHouse.hidden = next !== "results";
+		testAgain.hidden = next !== "results";
+		houseResult.hidden = next !== "results" || !houseResult.textContent;
+		resultConfetti.hidden = next !== "results" || houseResult.dataset.outcome !== "pass";
 		stressLegend.hidden = editing;
 		pointer = void 0;
-		if (editing) editorTitle.focus();
-		else runTitle.focus();
+		if (editing) {
+			resetResultPanel();
+			editorTitle.focus();
+		} else runTitle.focus();
 		refreshPreview();
 	}
 	var runFlow = createRunFlow(showPhase);
@@ -13605,19 +13809,22 @@
 			requestAnimationFrame(frame);
 		});
 	}
-	startTest.addEventListener("click", () => {
-		issue = validateHouse(house);
-		if (issue) {
-			render();
-			return;
+	function startHouseTest(retry = false) {
+		if (!retry) {
+			issue = validateHouse(house);
+			if (issue) {
+				render();
+				return;
+			}
 		}
 		const design = structuredClone(house);
 		const selectedMagnitude = Number(magnitude.value);
 		simulationHouse = design;
 		activePhysics = void 0;
 		groundOffsetIn = 0;
+		resetResultPanel();
 		runSummary.textContent = "Preparing the physics model from the editable house.";
-		runFlow.start({
+		const runner = {
 			async prepare() {
 				activePhysics = createHousePhysics(design);
 			},
@@ -13635,11 +13842,13 @@
 				];
 				if (gravity.failureReasons.length) {
 					runTitle.textContent = "Self-weight failure";
-					const outcome = physics.figureOutcome();
-					const figureSummary = outcome ? `Figure survived: ${outcome.survived ? "Yes" : "No"}${outcome.deathReason ? ` (${outcome.deathReason})` : ""}.` : "";
+					const evaluation = evaluateHouseOutcome(design, physics, selectedMagnitude, void 0, gravity.failureReasons);
+					const figureOutcome = physics.figureOutcome();
+					const figureSummary = figureOutcome ? `Figure survived: ${figureOutcome.survived ? "Yes" : "No"}${figureOutcome.deathReason ? ` (${figureOutcome.deathReason})` : ""}.` : "";
 					runSummary.textContent = [
 						...initialSummary,
-						...gravity.failureReasons,
+						`Earthquake difficulty: ${selectedMagnitude} (${rules_default.units.magnitude}).`,
+						...showHouseEvaluation(evaluation, design),
 						figureSummary
 					].filter(Boolean).join(" ");
 					return;
@@ -13650,6 +13859,7 @@
 				refreshScene?.();
 				await animateEarthquake(earthquakeSimulation);
 				const result = earthquakeSimulation.result();
+				const evaluation = evaluateHouseOutcome(design, physics, result.magnitude, (memberIds) => earthquakeSimulation.finalSettlementFor(memberIds));
 				runTitle.textContent = "Earthquake test complete";
 				runSummary.textContent = [
 					...initialSummary,
@@ -13659,13 +13869,15 @@
 					`Measured peak ground acceleration: ${number.format(result.measuredPeakGroundAccelerationFtPerS2)} ft/s².`,
 					`Maximum ground displacement: ${number.format(result.maximumGroundDisplacementIn)} in.`,
 					`Broken connections: ${result.brokenConnections.length}.`,
-					`Failed structural members: ${result.failedMemberIds.length} of ${gravity.totalMemberCount} members.`,
+					`Failed structural members: ${evaluation.failedMemberIds.length} of ${gravity.totalMemberCount} members.`,
 					`Maximum connection utilization: ${number.format(result.maximumConnectionUtilization * 100)}%.`,
 					`Figure survived: ${result.figureOutcome?.survived ? "Yes" : "No"}${result.figureOutcome?.deathReason ? ` (${result.figureOutcome.deathReason})` : ""}.`,
+					...showHouseEvaluation(evaluation, design),
 					"The final structure remains visible for review."
 				].join(" ");
 			}
-		}).catch((error) => {
+		};
+		(retry ? runFlow.retry(runner) : runFlow.start(runner)).catch((error) => {
 			const reason = error instanceof Error ? error.message : "Unknown physics error.";
 			activePhysics = void 0;
 			simulationHouse = void 0;
@@ -13674,7 +13886,9 @@
 			runSummary.textContent = `The simulation stopped: ${reason} The editable design is preserved. Choose Edit House to return.`;
 			showPhase("results");
 		});
-	});
+	}
+	startTest.addEventListener("click", () => startHouseTest());
+	testAgain.addEventListener("click", () => startHouseTest(true));
 	editHouse.addEventListener("click", () => {
 		activePhysics = void 0;
 		simulationHouse = void 0;

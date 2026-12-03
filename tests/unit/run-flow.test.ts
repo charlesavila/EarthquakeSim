@@ -36,4 +36,20 @@ describe('test run flow', () => {
     expect(showPhase.mock.calls).toEqual([['preparing'], ['editing']]);
     expect(simulate).not.toHaveBeenCalled();
   });
+
+  it('retries from results with a fresh runner and a complete phase sequence', async () => {
+    const phases: Phase[] = [];
+    const flow = createRunFlow((phase) => phases.push(phase));
+    const first = { prepare: vi.fn(async () => {}), simulate: vi.fn(async () => {}) };
+    const retry = { prepare: vi.fn(async () => {}), simulate: vi.fn(async () => {}) };
+    await flow.start(first);
+    await flow.retry(retry);
+    expect(phases).toEqual([
+      'preparing', 'simulating', 'results',
+      'preparing', 'simulating', 'results',
+    ]);
+    expect(first.prepare).toHaveBeenCalledOnce();
+    expect(retry.prepare).toHaveBeenCalledOnce();
+    expect(retry.simulate).toHaveBeenCalledOnce();
+  });
 });

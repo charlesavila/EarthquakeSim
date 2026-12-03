@@ -1,4 +1,6 @@
 import rules from '../game-data/rules.json';
+import { FinalSettlementWindow } from './results';
+import type { MemberMotion, SettlementResult } from './results';
 import { StructuralPhysics } from './physics';
 import type { BrokenConnection, FigureOutcome } from './physics';
 
@@ -117,6 +119,7 @@ export class EarthquakeSimulation {
   private peakGroundAccelerationFtPerS2 = 0;
   private maximumGroundDisplacementIn = 0;
   private maximumConnectionUtilization = 0;
+  private readonly settlementWindow = new FinalSettlementWindow();
 
   constructor(readonly physics: StructuralPhysics, magnitude: number) {
     this.waveform = new EarthquakeWaveform(magnitude);
@@ -143,6 +146,11 @@ export class EarthquakeSimulation {
     return this.physics.failedMemberIds().size;
   }
 
+  finalSettlementFor(memberIds: readonly string[]): SettlementResult {
+    if (!this.complete) throw new Error('Final settlement results are available after the simulation finishes.');
+    return this.settlementWindow.evaluate(memberIds);
+  }
+
   step() {
     if (this.complete) throw new RangeError('Earthquake simulation is already complete.');
     const startTime = this.currentTimeS;
@@ -150,6 +158,15 @@ export class EarthquakeSimulation {
       - this.waveform.sample(startTime).displacementFt) / dt;
     const accelerationFtPerS2 = (velocityFtPerS - this.previousVelocityFtPerS) / dt;
     const reactions = this.physics.step(velocityFtPerS);
+    const motionByMember = new Map<string, MemberMotion>();
+    for (const id of this.physics.bodyIds()) {
+      const state = this.physics.bodyState(id);
+      motionByMember.set(id, {
+        speedFtPerS: state.speedFtPerS,
+        angularSpeedDegPerS: state.angularSpeedDegPerS,
+      });
+    }
+    this.settlementWindow.record(motionByMember);
     this.previousVelocityFtPerS = velocityFtPerS;
     this.peakGroundAccelerationFtPerS2 = Math.max(
       this.peakGroundAccelerationFtPerS2, Math.abs(accelerationFtPerS2),

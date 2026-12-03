@@ -381,7 +381,37 @@ button, select, summary { cursor: pointer; }
 .run-panel { grid-area: editor; padding: 21px; align-self: start; }
 .run-panel h2 { font-size: 1.23rem; }
 .run-panel p { margin-top: 8px; font-size: 0.86rem; line-height: 1.45; }
-.run-panel button { margin-top: 14px; }
+.run-panel button { margin: 14px 8px 0 0; }
+.result-outcome { font-size: 1.05rem !important; font-weight: 750; }
+.result-outcome[data-outcome="pass"] { color: #17613c; }
+.result-outcome[data-outcome="fail"] { color: #a32922; }
+.secondary-button {
+  min-height: 42px;
+  padding: 9px 16px;
+  border: 1px solid #536e5c;
+  border-radius: 8px;
+  background: #fffefa;
+  color: #285c43;
+  font-weight: 700;
+  font-size: 0.91rem;
+}
+.secondary-button:hover { background: #eaf2df; }
+.result-confetti { position: fixed; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
+.confetti-piece {
+  position: absolute;
+  top: -14px;
+  width: 9px;
+  height: 14px;
+  opacity: 0;
+  animation: confetti-fall 2.8s ease-in forwards;
+}
+@keyframes confetti-fall {
+  8% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(105vh) rotate(760deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti-piece { animation: none; opacity: 1; }
+}
 
 @media (max-width: 750px) {
   .topbar-inner { min-height: 62px; }

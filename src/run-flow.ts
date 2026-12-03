@@ -13,20 +13,27 @@ export function createRunFlow(showPhase: (phase: Phase) => void) {
     showPhase(phase);
   }
 
+  async function execute(runner: TestRunner) {
+    changePhase('preparing');
+    try {
+      await runner.prepare();
+      changePhase('simulating');
+      await runner.simulate();
+      changePhase('results');
+    } catch (error) {
+      changePhase('editing');
+      throw error;
+    }
+  }
+
   return {
     async start(runner: TestRunner | null) {
       if (phase !== 'editing' || runner === null) return;
-
-      changePhase('preparing');
-      try {
-        await runner.prepare();
-        changePhase('simulating');
-        await runner.simulate();
-        changePhase('results');
-      } catch (error) {
-        changePhase('editing');
-        throw error;
-      }
+      await execute(runner);
+    },
+    async retry(runner: TestRunner) {
+      if (phase !== 'results') return;
+      await execute(runner);
     },
     edit() {
       if (phase === 'results') changePhase('editing');

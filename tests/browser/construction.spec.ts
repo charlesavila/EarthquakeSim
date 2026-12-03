@@ -258,6 +258,32 @@ test('shows broken weak connections after the magnitude 9 run', async ({ page })
   await expect(page.locator('#stress-legend')).toBeVisible();
 });
 
+test('reports the Stage F score and retries from the original house', async ({ page }) => {
+  await page.goto('/');
+  await page.getByText('Construction help').click();
+  await page.getByLabel('Reference house').selectOption('stable-anchored');
+  await page.getByRole('button', { name: 'Load', exact: true }).click();
+  await page.getByLabel('Earthquake difficulty (magnitude)').selectOption('4');
+  await page.clock.install();
+  await page.getByRole('button', { name: 'Start Test' }).click();
+  await page.clock.runFor(18_000);
+  await expect(page.getByRole('heading', { name: 'Earthquake test complete' })).toBeVisible();
+  await expect(page.locator('#house-result')).toHaveText('House passed.');
+  await expect(page.locator('#result-confetti')).toBeVisible();
+  await expect(page.locator('#run-summary')).toContainText('Intact structural members: 6 of 6 members.');
+  await expect(page.locator('#run-summary')).toContainText('Eligible finishes: 0 of 0 finishes.');
+  await expect(page.locator('#run-summary')).toContainText('Score: 125 points.');
+  const firstResult = await page.locator('#run-summary').textContent();
+
+  await page.getByRole('button', { name: 'Test Again' }).click();
+  await page.clock.runFor(18_000);
+  await expect(page.getByRole('heading', { name: 'Earthquake test complete' })).toBeVisible();
+  await expect(page.locator('#run-summary')).toHaveText(firstResult!);
+  await page.getByRole('button', { name: 'Edit House' }).click();
+  await expect(page.locator('#house-cost')).toHaveText('2,875 USD');
+  await expect(page.getByRole('button', { name: 'Start Test' })).toBeEnabled();
+});
+
 test('blocks unsupported reference houses, shows the blocking object, and supports draft rotation and cancellation', async ({ page }) => {
   await page.goto('/');
   const start = page.getByRole('button', { name: 'Start Test' });
