@@ -17,6 +17,26 @@ async function build(page: Page, part: string, x: number, y: number) {
   await siteClick(page, x, y);
 }
 
+async function completeEarthquake(page: Page, installClock = true) {
+  const site = page.locator('#site-canvas');
+  const initialFrame = await site.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  if (installClock) await page.clock.install();
+  await page.getByRole('button', { name: 'Start Test' }).click();
+  await page.clock.runFor(2_000);
+  const title = await page.locator('#run-title').textContent();
+  if (title === 'Earthquake shaking in progress' || title === 'Post-earthquake settling') {
+    await expect(page.locator('#editor')).toBeHidden();
+    await expect(page.locator('.scene-tools')).toBeHidden();
+    await expect(page.locator('#stress-legend')).toBeVisible();
+    await expect(page.locator('#run-summary')).toContainText('Ground displacement:');
+    await expect(page.locator('#run-summary')).not.toContainText('Peak input acceleration: 0 ft/s².');
+    const shakenFrame = await site.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+    expect(shakenFrame).not.toBe(initialFrame);
+  }
+  await page.clock.runFor(16_000);
+  await expect(page.getByRole('heading', { name: /Earthquake test complete|Self-weight failure/ })).toBeVisible();
+}
+
 async function dragArrow(page: Page, label: string, dxIn: number, dyIn: number) {
   const button = page.getByRole('button', { name: label, exact: true });
   await expect(button).toBeVisible();
@@ -83,7 +103,7 @@ test('resizes the foundation, floor, walls and roof from the local file', async 
 
   await page.getByRole('button', { name: 'Place figure' }).click();
   await siteClick(page, 96, 70);
-  await page.getByRole('button', { name: 'Start Test' }).click();
+  await completeEarthquake(page);
   await expect(page.locator('#run-summary')).toContainText('5 members · 7 joints');
 });
 
@@ -104,7 +124,7 @@ for (const part of ['Floor', 'Ceiling', 'Roof']) {
     }
     await page.getByRole('button', { name: 'Place figure' }).click();
     await siteClick(page, 24, 65);
-    await page.getByRole('button', { name: 'Start Test' }).click();
+    await completeEarthquake(page);
     await expect(page.locator('#run-summary')).toContainText(part === 'Ceiling' ? '9 members · 14 joints' : '8 members · 13 joints');
   });
 }
@@ -119,12 +139,18 @@ test('walls snap to the foundation sockets and the slab works as the ground floo
   await page.getByRole('button', { name: 'Place figure' }).click();
   await siteClick(page, 72, 45);
   await expect(page.locator('#part-position')).toHaveText('X 72 in · Y 12 in');
-  await page.getByRole('button', { name: 'Start Test' }).click();
+  await completeEarthquake(page);
   await expect(page.locator('#run-summary')).toContainText('4 members · 5 joints · 2,100 USD');
-  await expect(page.locator('#run-summary')).toContainText('Settled for 3 s at 120 Hz.');
+  await expect(page.locator('#run-summary')).toContainText('Gravity settling: 3 s at 120 Hz.');
   await expect(page.locator('#run-summary')).toContainText('Ground support reaction:');
   await expect(page.locator('#run-summary')).toContainText('Maximum joint drift:');
   await expect(page.locator('#run-summary')).toContainText('Maximum connection utilization:');
+  await expect(page.locator('#run-summary')).toContainText('Target peak ground acceleration:');
+  await expect(page.locator('#run-summary')).toContainText('Measured peak ground acceleration:');
+  await expect(page.locator('#stress-legend')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit House' }).click();
+  await completeEarthquake(page, false);
+  await expect(page.locator('#run-summary')).toContainText('Measured peak ground acceleration:');
 });
 
 test('builds, decorates and edits a valid house when index.html is opened directly', async ({ page }) => {
@@ -180,12 +206,55 @@ test('builds, decorates and edits a valid house when index.html is opened direct
   await page.getByRole('button', { name: /Glass window · X/ }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(cost).toHaveText('3,610 USD');
-  await start.click();
-  await expect(page.getByRole('heading', { name: 'Gravity settling complete' })).toBeVisible();
+  await completeEarthquake(page);
   await expect(page.locator('#run-summary')).toContainText('6 members · 9 joints');
   await page.getByRole('button', { name: 'Edit House' }).click();
   await expect(cost).toHaveText('3,610 USD');
   await expect(start).toBeEnabled();
+  await expect(page.locator('#stress-legend')).toBeHidden();
+  await completeEarthquake(page, false);
+  await expect(page.locator('#run-summary')).toContainText('Measured peak ground acceleration:');
+});
+
+test('pauses fixed-step earthquake time while the page is hidden', async ({ page }) => {
+  await page.goto('/');
+  await page.getByText('Construction help').click();
+  await page.getByLabel('Reference house').selectOption('stable-anchored');
+  await page.getByRole('button', { name: 'Load', exact: true }).click();
+  await page.clock.install();
+  await page.getByRole('button', { name: 'Start Test' }).click();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(await page.evaluate(() => document.hidden)).toBe(true);
+  await page.clock.runFor(1_000);
+  const beforeResume = await page.locator('#run-summary').textContent();
+  await page.clock.runFor(1_000);
+  await expect(page.locator('#run-summary')).toHaveText(beforeResume!);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.clock.runFor(500);
+  await expect(page.locator('#run-summary')).not.toHaveText(beforeResume!);
+  await page.clock.runFor(18_000);
+  await expect(page.getByRole('heading', { name: 'Earthquake test complete' })).toBeVisible();
+});
+
+test('shows broken weak connections after the magnitude 9 run', async ({ page }) => {
+  await page.goto('/');
+  await page.getByText('Construction help').click();
+  await page.getByLabel('Reference house').selectOption('weak-connections');
+  await page.getByRole('button', { name: 'Load', exact: true }).click();
+  await page.getByLabel('Earthquake difficulty (magnitude)').selectOption('9');
+  await page.clock.install();
+  await page.getByRole('button', { name: 'Start Test' }).click();
+  await page.clock.runFor(18_000);
+  await expect(page.getByRole('heading', { name: 'Earthquake test complete' })).toBeVisible();
+  await expect(page.locator('#run-summary')).toContainText(/Broken connections: [1-9]\d*\./);
+  await expect(page.locator('#run-summary')).toContainText(/Failed structural members: [1-9]\d* of 6 members\./);
+  await expect(page.locator('#stress-legend')).toBeVisible();
 });
 
 test('blocks unsupported reference houses, shows the blocking object, and supports draft rotation and cancellation', async ({ page }) => {

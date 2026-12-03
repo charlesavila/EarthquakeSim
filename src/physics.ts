@@ -66,8 +66,42 @@ type ConnectionRecord = {
   capacity: ConnectionCapacity;
 };
 
+export type BrokenConnection = {
+  id: string;
+  supportId: SupportId;
+  seatId: string;
+  pointIn: Point;
+  utilization: number;
+};
+
 function assertFinite(name: string, value: number) {
   if (!Number.isFinite(value)) throw new Error(`Non-finite physics value for ${name}.`);
+}
+
+export class ConnectionFailureExposure {
+  private readonly exposureSteps = new Map<string, number>();
+  private readonly brokenIds = new Set<string>();
+  private readonly requiredSteps = Math.ceil(
+    rules.physics.connectionFailure.continuousOverloadS * rules.physics.stepsPerSecond - 1e-9,
+  );
+
+  update(id: string, utilization: number) {
+    assertFinite(`${id} connection utilization`, utilization);
+    if (utilization < 0) throw new RangeError('Connection utilization must not be negative.');
+    if (this.brokenIds.has(id)) return false;
+    if (utilization < rules.physics.connectionFailure.utilizationRatio) {
+      this.exposureSteps.delete(id);
+      return false;
+    }
+    const steps = (this.exposureSteps.get(id) ?? 0) + 1;
+    if (steps < this.requiredSteps) {
+      this.exposureSteps.set(id, steps);
+      return false;
+    }
+    this.exposureSteps.delete(id);
+    this.brokenIds.add(id);
+    return true;
+  }
 }
 
 function polygonAreaM2(verticesIn: Point[]) {
@@ -80,7 +114,7 @@ function polygonAreaM2(verticesIn: Point[]) {
   return Math.abs(twiceAreaIn2 / 2) * metresPerInch ** 2;
 }
 
-function memberVerticesIn(member: Member) {
+export function memberVerticesIn(member: Member) {
   const shape = memberGeometry(member);
   if ('riseIn' in shape) {
     return [[0, 0], [shape.widthIn, 0], [shape.widthIn / 2, shape.riseIn]] satisfies Point[];
@@ -122,6 +156,9 @@ export class StructuralPhysics {
   private readonly ground: Body;
   private readonly bodies = new Map<string, Body>();
   private readonly connections = new Map<string, ConnectionRecord>();
+  private readonly broken = new Map<string, BrokenConnection>();
+  private readonly failureExposure = new ConnectionFailureExposure();
+  private groundMotionEnabled = false;
   maximumJointDriftIn = 0;
 
   constructor(gravityEnabled = true) {
@@ -184,6 +221,15 @@ export class StructuralPhysics {
     return id;
   }
 
+  setGroundVelocityFtPerS(velocityFtPerS: number) {
+    assertFinite('ground velocity', velocityFtPerS);
+    if (!this.groundMotionEnabled) {
+      this.ground.setType('kinematic');
+      this.groundMotionEnabled = true;
+    }
+    this.ground.setLinearVelocity(new Vec2(velocityFtPerS * metresPerFoot, 0));
+  }
+
   applyForceLbf(id: string, forceLbf: Point, pointIn: Point) {
     const body = this.requireBody(id);
     forceLbf.forEach((value, index) => assertFinite(`force component ${index}`, value));
@@ -195,10 +241,14 @@ export class StructuralPhysics {
     );
   }
 
-  step() {
+  step(groundVelocityFtPerS?: number) {
+    if (groundVelocityFtPerS !== undefined) this.setGroundVelocityFtPerS(groundVelocityFtPerS);
     this.world.step(fixedTimeStepS, rules.physics.velocityIterations, rules.physics.positionIterations);
     this.assertValidState();
-    return this.connectionReactions();
+    const reactions = this.connectionReactions();
+    const breaking = reactions.filter((reaction) => this.failureExposure.update(reaction.id, reaction.utilization));
+    for (const reaction of breaking) this.breakConnection(reaction);
+    return reactions;
   }
 
   bodyState(id: string) {
@@ -222,6 +272,36 @@ export class StructuralPhysics {
 
   bodyIds() {
     return [...this.bodies.keys()];
+  }
+
+  worldPointIn(id: string, localPointIn: Point): Point {
+    const point = this.requireBody(id).getWorldPoint(new Vec2(
+      localPointIn[0] * metresPerInch, localPointIn[1] * metresPerInch,
+    ));
+    return [point.x / metresPerInch, point.y / metresPerInch];
+  }
+
+  brokenConnections() {
+    return [...this.broken.values()];
+  }
+
+  failedMemberIds() {
+    return new Set([...this.broken.values()].map(({ seatId }) => seatId));
+  }
+
+  memberConnectionUtilization() {
+    const utilization = new Map<string, number>();
+    for (const reaction of this.connectionReactions()) {
+      for (const id of [reaction.supportId, reaction.seatId]) {
+        if (id !== 'ground') utilization.set(id, Math.max(utilization.get(id) ?? 0, reaction.utilization));
+      }
+    }
+    for (const broken of this.broken.values()) {
+      for (const id of [broken.supportId, broken.seatId]) {
+        if (id !== 'ground') utilization.set(id, Math.max(utilization.get(id) ?? 0, broken.utilization));
+      }
+    }
+    return utilization;
   }
 
   anchoredBodyIds() {
@@ -283,6 +363,26 @@ export class StructuralPhysics {
     }
     this.maximumJointDriftIn = Math.max(this.maximumJointDriftIn, maximum);
     return maximum;
+  }
+
+  private breakConnection(reaction: ConnectionReaction) {
+    const connection = this.connections.get(reaction.id);
+    if (!connection) return;
+    const anchorA = connection.joint.getAnchorA();
+    const anchorB = connection.joint.getAnchorB();
+    const pointIn: Point = [
+      (anchorA.x + anchorB.x) / (2 * metresPerInch),
+      (anchorA.y + anchorB.y) / (2 * metresPerInch),
+    ];
+    this.world.destroyJoint(connection.joint);
+    this.connections.delete(reaction.id);
+    this.broken.set(reaction.id, {
+      id: reaction.id,
+      supportId: connection.supportId,
+      seatId: connection.seatId,
+      pointIn,
+      utilization: reaction.utilization,
+    });
   }
 
   private requireBody(id: string) {

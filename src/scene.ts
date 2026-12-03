@@ -50,7 +50,7 @@ function tree(context: CanvasRenderingContext2D, x: number, base: number, height
   }
 }
 
-function landscape(context: CanvasRenderingContext2D, width: number, height: number, ground: number) {
+function landscape(context: CanvasRenderingContext2D, width: number, height: number, ground: number, groundOffsetPx: number) {
   const sky = context.createLinearGradient(0, 0, 0, ground);
   sky.addColorStop(0, '#82c6ef');
   sky.addColorStop(0.67, '#c8eafa');
@@ -85,11 +85,16 @@ function landscape(context: CanvasRenderingContext2D, width: number, height: num
   tree(context, width * 0.945, ground * 0.95, unit * 0.148, '#608b58');
   tree(context, width * 0.974, ground * 0.96, unit * 0.075, '#7da16b');
 
+  context.save();
+  context.beginPath();
+  context.rect(0, ground, width, height - ground);
+  context.clip();
+  context.translate(groundOffsetPx, 0);
   const field = context.createLinearGradient(0, ground, 0, height);
   field.addColorStop(0, '#b6ce82');
   field.addColorStop(1, '#7ca05f');
   context.fillStyle = field;
-  context.fillRect(0, ground, width, height - ground);
+  context.fillRect(-Math.abs(groundOffsetPx) - 2, ground, width + Math.abs(groundOffsetPx) * 2 + 4, height - ground);
   for (let blade = 0; blade < 104; blade += 1) {
     const x = ((blade * 67 % 107) / 107) * width;
     const depth = (blade * 43 % 103) / 103;
@@ -103,21 +108,23 @@ function landscape(context: CanvasRenderingContext2D, width: number, height: num
     context.lineTo(x + size * 0.16, y - size);
     context.stroke();
   }
+  context.restore();
 }
 
-function drawScene(context: CanvasRenderingContext2D, width: number, height: number) {
+function drawScene(context: CanvasRenderingContext2D, width: number, height: number, groundOffsetIn: number) {
   const bounds = playableBoundsFt;
   const { toScreen } = createViewport(width, height, bounds);
   const upperLeft = toScreen(bounds.minX, bounds.maxY);
   const lowerRight = toScreen(bounds.maxX, groundFt);
   const ground = lowerRight.y;
+  const offsetPx = toScreen(groundOffsetIn / INCHES_PER_FOOT, 0).x - toScreen(0, 0).x;
 
-  landscape(context, width, height, ground);
+  landscape(context, width, height, ground, offsetPx);
   context.fillStyle = '#fffefd31';
   context.fillRect(upperLeft.x, upperLeft.y, lowerRight.x - upperLeft.x, ground - upperLeft.y);
 
   for (let index = Math.ceil(bounds.minX / gridFt); index * gridFt <= bounds.maxX; index += 1) {
-    const x = toScreen(index * gridFt, groundFt).x;
+    const x = toScreen(index * gridFt, groundFt).x + offsetPx;
     context.strokeStyle = index % 4 === 0 ? '#2c636765' : '#2c636733';
     context.beginPath();
     context.moveTo(x, upperLeft.y);
@@ -140,7 +147,7 @@ function drawScene(context: CanvasRenderingContext2D, width: number, height: num
 }
 
 export function mountScene(canvas: HTMLCanvasElement, drawOverlay: (context: CanvasRenderingContext2D,
-  viewport: ReturnType<typeof createViewport>) => void) {
+  viewport: ReturnType<typeof createViewport>) => void, groundOffsetIn: () => number = () => 0) {
   const context = canvas.getContext('2d');
   if (!context) return;
   const drawingContext = context;
@@ -154,7 +161,7 @@ export function mountScene(canvas: HTMLCanvasElement, drawOverlay: (context: Can
     if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
     if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     drawingContext.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-    drawScene(drawingContext, width, height);
+    drawScene(drawingContext, width, height, groundOffsetIn());
     drawOverlay(drawingContext, createViewport(width, height, playableBoundsFt));
   }
 

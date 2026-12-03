@@ -41,6 +41,29 @@ function drawPart(context: CanvasRenderingContext2D, project: Project, polygon: 
   context.stroke();
 }
 
+function stressColor(base: string, utilization: number) {
+  const match = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(base);
+  if (!match) return '#e3342f';
+  const amount = Math.max(0, Math.min(1, utilization));
+  const channels = match.slice(1).map((channel) => Number.parseInt(channel, 16));
+  const red = Math.round(channels[0] + (227 - channels[0]) * amount);
+  const green = Math.round(channels[1] + (52 - channels[1]) * amount);
+  const blue = Math.round(channels[2] + (47 - channels[2]) * amount);
+  return `rgb(${red} ${green} ${blue})`;
+}
+
+function brokenMarker(context: CanvasRenderingContext2D, project: Project, point: Point) {
+  const { x, y } = project(point);
+  context.strokeStyle = '#8f1f1b';
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(x - 6, y - 6);
+  context.lineTo(x + 6, y + 6);
+  context.moveTo(x + 6, y - 6);
+  context.lineTo(x - 6, y + 6);
+  context.stroke();
+}
+
 function stickFigure(context: CanvasRenderingContext2D, project: Project, figure: Figure, color: string) {
   const [x, y] = figure.feetIn;
   const h = rules.figure.heightIn;
@@ -136,5 +159,32 @@ export function drawHouse(context: CanvasRenderingContext2D, project: Project, h
     if (ghost.figure) stickFigure(context, project, ghost.figure, ghost.invalid ? errorColor : goodColor);
     for (const point of ghost.joints ?? []) marker(context, project, point, '#43aa78', 5);
   }
+  context.restore();
+}
+
+export type SimulationDrawing = {
+  memberPolygons: ReadonlyMap<string, Point[]>;
+  finishPolygons: ReadonlyMap<string, Point[]>;
+  utilizationByMember: ReadonlyMap<string, number>;
+  failedMemberIds: ReadonlySet<string>;
+  brokenConnectionPoints: Point[];
+  figure: Figure | null;
+};
+
+export function drawSimulation(context: CanvasRenderingContext2D, project: Project, house: House, drawing: SimulationDrawing) {
+  context.save();
+  for (const [id, member] of Object.entries(house.members)) {
+    const polygon = drawing.memberPolygons.get(id);
+    if (!polygon) continue;
+    const color = drawing.failedMemberIds.has(id) ? '#e3342f'
+      : stressColor(parts[member.part].color, drawing.utilizationByMember.get(id) ?? 0);
+    drawPart(context, project, polygon, color);
+  }
+  for (const [id, finish] of Object.entries(house.finishes)) {
+    const polygon = drawing.finishPolygons.get(id);
+    if (polygon) drawPart(context, project, polygon, parts[finish.part].color, finish.part === 'glass-window');
+  }
+  if (drawing.figure) stickFigure(context, project, drawing.figure, '#505957');
+  for (const point of drawing.brokenConnectionPoints) brokenMarker(context, project, point);
   context.restore();
 }

@@ -1522,6 +1522,24 @@
 		context.strokeStyle = "#fff9e6a1";
 		context.stroke();
 	}
+	function stressColor(base, utilization) {
+		const match = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(base);
+		if (!match) return "#e3342f";
+		const amount = Math.max(0, Math.min(1, utilization));
+		const channels = match.slice(1).map((channel) => Number.parseInt(channel, 16));
+		return `rgb(${Math.round(channels[0] + (227 - channels[0]) * amount)} ${Math.round(channels[1] + (52 - channels[1]) * amount)} ${Math.round(channels[2] + (47 - channels[2]) * amount)})`;
+	}
+	function brokenMarker(context, project, point) {
+		const { x, y } = project(point);
+		context.strokeStyle = "#8f1f1b";
+		context.lineWidth = 3;
+		context.beginPath();
+		context.moveTo(x - 6, y - 6);
+		context.lineTo(x + 6, y + 6);
+		context.moveTo(x + 6, y - 6);
+		context.lineTo(x - 6, y + 6);
+		context.stroke();
+	}
 	function stickFigure(context, project, figure, color) {
 		const [x, y] = figure.feetIn;
 		const h = rules_default.figure.heightIn;
@@ -1607,6 +1625,21 @@
 			if (ghost.figure) stickFigure(context, project, ghost.figure, ghost.invalid ? errorColor : goodColor);
 			for (const point of ghost.joints ?? []) marker(context, project, point, "#43aa78", 5);
 		}
+		context.restore();
+	}
+	function drawSimulation(context, project, house, drawing) {
+		context.save();
+		for (const [id, member] of Object.entries(house.members)) {
+			const polygon = drawing.memberPolygons.get(id);
+			if (!polygon) continue;
+			drawPart(context, project, polygon, drawing.failedMemberIds.has(id) ? "#e3342f" : stressColor(parts[member.part].color, drawing.utilizationByMember.get(id) ?? 0));
+		}
+		for (const [id, finish] of Object.entries(house.finishes)) {
+			const polygon = drawing.finishPolygons.get(id);
+			if (polygon) drawPart(context, project, polygon, parts[finish.part].color, finish.part === "glass-window");
+		}
+		if (drawing.figure) stickFigure(context, project, drawing.figure, "#505957");
+		for (const point of drawing.brokenConnectionPoints) brokenMarker(context, project, point);
 		context.restore();
 	}
 	// src/placement.ts
@@ -11876,6 +11909,28 @@
 	function assertFinite(name, value) {
 		if (!Number.isFinite(value)) throw new Error(`Non-finite physics value for ${name}.`);
 	}
+	var ConnectionFailureExposure = class {
+		exposureSteps = /* @__PURE__ */ new Map();
+		brokenIds = /* @__PURE__ */ new Set();
+		requiredSteps = Math.ceil(rules_default.physics.connectionFailure.continuousOverloadS * rules_default.physics.stepsPerSecond - 1e-9);
+		update(id, utilization) {
+			assertFinite(`${id} connection utilization`, utilization);
+			if (utilization < 0) throw new RangeError("Connection utilization must not be negative.");
+			if (this.brokenIds.has(id)) return false;
+			if (utilization < rules_default.physics.connectionFailure.utilizationRatio) {
+				this.exposureSteps.delete(id);
+				return false;
+			}
+			const steps = (this.exposureSteps.get(id) ?? 0) + 1;
+			if (steps < this.requiredSteps) {
+				this.exposureSteps.set(id, steps);
+				return false;
+			}
+			this.exposureSteps.delete(id);
+			this.brokenIds.add(id);
+			return true;
+		}
+	};
 	function polygonAreaM2(verticesIn) {
 		let twiceAreaIn2 = 0;
 		for (let index = 0; index < verticesIn.length; index += 1) {
@@ -11926,6 +11981,9 @@
 		ground;
 		bodies = /* @__PURE__ */ new Map();
 		connections = /* @__PURE__ */ new Map();
+		broken = /* @__PURE__ */ new Map();
+		failureExposure = new ConnectionFailureExposure();
+		groundMotionEnabled = false;
 		maximumJointDriftIn = 0;
 		constructor(gravityEnabled = true) {
 			const gravityMPerS2 = rules_default.physics.gravityFtPerS2 * metresPerFoot;
@@ -11993,16 +12051,28 @@
 			});
 			return id;
 		}
+		setGroundVelocityFtPerS(velocityFtPerS) {
+			assertFinite("ground velocity", velocityFtPerS);
+			if (!this.groundMotionEnabled) {
+				this.ground.setType("kinematic");
+				this.groundMotionEnabled = true;
+			}
+			this.ground.setLinearVelocity(new Vec2(velocityFtPerS * metresPerFoot, 0));
+		}
 		applyForceLbf(id, forceLbf, pointIn) {
 			const body = this.requireBody(id);
 			forceLbf.forEach((value, index) => assertFinite(`force component ${index}`, value));
 			pointIn.forEach((value, index) => assertFinite(`force position component ${index}`, value));
 			body.applyForce(new Vec2(physicsUnits.poundsForceToNewtons(forceLbf[0]), physicsUnits.poundsForceToNewtons(forceLbf[1])), new Vec2(pointIn[0] * metresPerInch, pointIn[1] * metresPerInch), true);
 		}
-		step() {
+		step(groundVelocityFtPerS) {
+			if (groundVelocityFtPerS !== void 0) this.setGroundVelocityFtPerS(groundVelocityFtPerS);
 			this.world.step(fixedTimeStepS, rules_default.physics.velocityIterations, rules_default.physics.positionIterations);
 			this.assertValidState();
-			return this.connectionReactions();
+			const reactions = this.connectionReactions();
+			const breaking = reactions.filter((reaction) => this.failureExposure.update(reaction.id, reaction.utilization));
+			for (const reaction of breaking) this.breakConnection(reaction);
+			return reactions;
 		}
 		bodyState(id) {
 			const body = this.requireBody(id);
@@ -12027,6 +12097,22 @@
 		}
 		bodyIds() {
 			return [...this.bodies.keys()];
+		}
+		worldPointIn(id, localPointIn) {
+			const point = this.requireBody(id).getWorldPoint(new Vec2(localPointIn[0] * metresPerInch, localPointIn[1] * metresPerInch));
+			return [point.x / metresPerInch, point.y / metresPerInch];
+		}
+		brokenConnections() {
+			return [...this.broken.values()];
+		}
+		failedMemberIds() {
+			return new Set([...this.broken.values()].map(({ seatId }) => seatId));
+		}
+		memberConnectionUtilization() {
+			const utilization = /* @__PURE__ */ new Map();
+			for (const reaction of this.connectionReactions()) for (const id of [reaction.supportId, reaction.seatId]) if (id !== "ground") utilization.set(id, Math.max(utilization.get(id) ?? 0, reaction.utilization));
+			for (const broken of this.broken.values()) for (const id of [broken.supportId, broken.seatId]) if (id !== "ground") utilization.set(id, Math.max(utilization.get(id) ?? 0, broken.utilization));
+			return utilization;
 		}
 		anchoredBodyIds() {
 			const anchored = /* @__PURE__ */ new Set();
@@ -12080,6 +12166,22 @@
 			}
 			this.maximumJointDriftIn = Math.max(this.maximumJointDriftIn, maximum);
 			return maximum;
+		}
+		breakConnection(reaction) {
+			const connection = this.connections.get(reaction.id);
+			if (!connection) return;
+			const anchorA = connection.joint.getAnchorA();
+			const anchorB = connection.joint.getAnchorB();
+			const pointIn = [(anchorA.x + anchorB.x) / (2 * metresPerInch), (anchorA.y + anchorB.y) / (2 * metresPerInch)];
+			this.world.destroyJoint(connection.joint);
+			this.connections.delete(reaction.id);
+			this.broken.set(reaction.id, {
+				id: reaction.id,
+				supportId: connection.supportId,
+				seatId: connection.seatId,
+				pointIn,
+				utilization: reaction.utilization
+			});
 		}
 		requireBody(id) {
 			const body = this.bodies.get(id);
@@ -12165,6 +12267,134 @@
 			maximumUnanchoredDropIn
 		};
 	}
+	// src/earthquake.ts
+	var dt = 1 / rules_default.physics.stepsPerSecond;
+	var earthquake = rules_default.earthquake;
+	function deterministicPhases() {
+		let state = earthquake.seed >>> 0;
+		return earthquake.waveform.components.map(() => {
+			state = Math.imul(state, 1664525) + 0x3c6ef35f >>> 0;
+			return state / 4294967296 * Math.PI * 2;
+		});
+	}
+	var EarthquakeWaveform = class {
+		magnitude;
+		targetPeakGroundAccelerationFtPerS2;
+		shakingS = earthquake.shakingS;
+		phases = deterministicPhases();
+		scale;
+		constructor(magnitude) {
+			this.magnitude = magnitude;
+			const key = String(magnitude);
+			const target = Number.isInteger(magnitude) && Object.hasOwn(earthquake.peakGroundAccelerationFtPerS2ByMagnitude, key) ? earthquake.peakGroundAccelerationFtPerS2ByMagnitude[key] : void 0;
+			if (target === void 0) throw new RangeError(`Unsupported earthquake magnitude: ${magnitude}.`);
+			this.targetPeakGroundAccelerationFtPerS2 = target;
+			let previousVelocity = 0;
+			let peakAcceleration = 0;
+			const steps = Math.round(this.shakingS * rules_default.physics.stepsPerSecond);
+			for (let step = 0; step <= steps; step += 1) {
+				const start = step * dt;
+				const velocity = (this.rawDisplacement(start + dt) - this.rawDisplacement(start)) / dt;
+				peakAcceleration = Math.max(peakAcceleration, Math.abs((velocity - previousVelocity) / dt));
+				previousVelocity = velocity;
+			}
+			if (!Number.isFinite(peakAcceleration) || peakAcceleration <= 0) throw new Error("Earthquake waveform has no finite acceleration peak.");
+			this.scale = target / peakAcceleration;
+		}
+		sample(timeS) {
+			if (!Number.isFinite(timeS)) throw new RangeError("Earthquake time must be finite.");
+			if (timeS < 0 || timeS >= this.shakingS) return {
+				displacementFt: 0,
+				velocityFtPerS: 0,
+				accelerationFtPerS2: 0
+			};
+			const angle = Math.PI * timeS / this.shakingS;
+			const sine = Math.sin(angle);
+			const cosine = Math.cos(angle);
+			const power = earthquake.waveform.envelopeSinePower;
+			const angularRate = Math.PI / this.shakingS;
+			const envelope = sine ** power;
+			const envelopeVelocity = power * sine ** (power - 1) * cosine * angularRate;
+			const envelopeAcceleration = (power * (power - 1) * sine ** (power - 2) * cosine ** 2 - power * sine ** power) * angularRate ** 2;
+			let carrier = 0;
+			let carrierVelocity = 0;
+			let carrierAcceleration = 0;
+			earthquake.waveform.components.forEach(({ frequencyHz, relativeDisplacementAmplitude }, index) => {
+				const frequency = 2 * Math.PI * frequencyHz;
+				const phase = frequency * timeS + this.phases[index];
+				carrier += relativeDisplacementAmplitude * Math.sin(phase);
+				carrierVelocity += relativeDisplacementAmplitude * frequency * Math.cos(phase);
+				carrierAcceleration -= relativeDisplacementAmplitude * frequency ** 2 * Math.sin(phase);
+			});
+			return {
+				displacementFt: envelope * carrier * this.scale,
+				velocityFtPerS: (envelopeVelocity * carrier + envelope * carrierVelocity) * this.scale,
+				accelerationFtPerS2: (envelopeAcceleration * carrier + 2 * envelopeVelocity * carrierVelocity + envelope * carrierAcceleration) * this.scale
+			};
+		}
+		rawDisplacement(timeS) {
+			if (timeS < 0 || timeS >= this.shakingS) return 0;
+			return Math.sin(Math.PI * timeS / this.shakingS) ** earthquake.waveform.envelopeSinePower * earthquake.waveform.components.reduce((sum, component, index) => sum + component.relativeDisplacementAmplitude * Math.sin(2 * Math.PI * component.frequencyHz * timeS + this.phases[index]), 0);
+		}
+	};
+	var EarthquakeSimulation = class {
+		physics;
+		waveform;
+		totalSteps;
+		stepCount = 0;
+		previousVelocityFtPerS = 0;
+		peakGroundAccelerationFtPerS2 = 0;
+		maximumGroundDisplacementIn = 0;
+		maximumConnectionUtilization = 0;
+		constructor(physics, magnitude) {
+			this.physics = physics;
+			this.waveform = new EarthquakeWaveform(magnitude);
+			this.totalSteps = Math.round((earthquake.shakingS + earthquake.postShakeSettlingS) * rules_default.physics.stepsPerSecond);
+		}
+		get currentTimeS() {
+			return this.stepCount * dt;
+		}
+		get complete() {
+			return this.stepCount >= this.totalSteps;
+		}
+		get currentGroundDisplacementIn() {
+			return this.waveform.sample(this.currentTimeS).displacementFt * 12;
+		}
+		get measuredPeakGroundAccelerationFtPerS2() {
+			return this.peakGroundAccelerationFtPerS2;
+		}
+		get failedMemberCount() {
+			return this.physics.failedMemberIds().size;
+		}
+		step() {
+			if (this.complete) throw new RangeError("Earthquake simulation is already complete.");
+			const startTime = this.currentTimeS;
+			const velocityFtPerS = (this.waveform.sample(startTime + dt).displacementFt - this.waveform.sample(startTime).displacementFt) / dt;
+			const accelerationFtPerS2 = (velocityFtPerS - this.previousVelocityFtPerS) / dt;
+			const reactions = this.physics.step(velocityFtPerS);
+			this.previousVelocityFtPerS = velocityFtPerS;
+			this.peakGroundAccelerationFtPerS2 = Math.max(this.peakGroundAccelerationFtPerS2, Math.abs(accelerationFtPerS2));
+			this.maximumGroundDisplacementIn = Math.max(this.maximumGroundDisplacementIn, Math.abs(this.currentGroundDisplacementIn));
+			for (const reaction of reactions) this.maximumConnectionUtilization = Math.max(this.maximumConnectionUtilization, reaction.utilization);
+			this.stepCount += 1;
+			return this.currentTimeS;
+		}
+		result() {
+			if (!this.complete) throw new Error("Earthquake results are available after the simulation finishes.");
+			return {
+				magnitude: this.waveform.magnitude,
+				durationS: this.currentTimeS,
+				shakingS: earthquake.shakingS,
+				targetPeakGroundAccelerationFtPerS2: this.waveform.targetPeakGroundAccelerationFtPerS2,
+				measuredPeakGroundAccelerationFtPerS2: this.peakGroundAccelerationFtPerS2,
+				maximumGroundDisplacementIn: this.maximumGroundDisplacementIn,
+				maximumJointDriftIn: this.physics.maximumJointDriftIn,
+				maximumConnectionUtilization: this.maximumConnectionUtilization,
+				brokenConnections: this.physics.brokenConnections(),
+				failedMemberIds: [...this.physics.failedMemberIds()]
+			};
+		}
+	};
 	// src/resize.ts
 	function spanBearings(member) {
 		const points = sockets(member, parts[member.part].category === "foundation" ? "supports" : "seats");
@@ -12343,7 +12573,7 @@
 			context.fill();
 		}
 	}
-	function landscape(context, width, height, ground) {
+	function landscape(context, width, height, ground, groundOffsetPx) {
 		const sky = context.createLinearGradient(0, 0, 0, ground);
 		sky.addColorStop(0, "#82c6ef");
 		sky.addColorStop(.67, "#c8eafa");
@@ -12410,11 +12640,16 @@
 		tree(context, width * .906, ground * .94, unit * .1, "#739b68");
 		tree(context, width * .945, ground * .95, unit * .148, "#608b58");
 		tree(context, width * .974, ground * .96, unit * .075, "#7da16b");
+		context.save();
+		context.beginPath();
+		context.rect(0, ground, width, height - ground);
+		context.clip();
+		context.translate(groundOffsetPx, 0);
 		const field = context.createLinearGradient(0, ground, 0, height);
 		field.addColorStop(0, "#b6ce82");
 		field.addColorStop(1, "#7ca05f");
 		context.fillStyle = field;
-		context.fillRect(0, ground, width, height - ground);
+		context.fillRect(-Math.abs(groundOffsetPx) - 2, ground, width + Math.abs(groundOffsetPx) * 2 + 4, height - ground);
 		for (let blade = 0; blade < 104; blade += 1) {
 			const x = blade * 67 % 107 / 107 * width;
 			const depth = blade * 43 % 103 / 103;
@@ -12428,18 +12663,20 @@
 			context.lineTo(x + size * .16, y - size);
 			context.stroke();
 		}
+		context.restore();
 	}
-	function drawScene(context, width, height) {
+	function drawScene(context, width, height, groundOffsetIn) {
 		const bounds = playableBoundsFt;
 		const { toScreen } = createViewport(width, height, bounds);
 		const upperLeft = toScreen(bounds.minX, bounds.maxY);
 		const lowerRight = toScreen(bounds.maxX, groundFt);
 		const ground = lowerRight.y;
-		landscape(context, width, height, ground);
+		const offsetPx = toScreen(groundOffsetIn / 12, 0).x - toScreen(0, 0).x;
+		landscape(context, width, height, ground, offsetPx);
 		context.fillStyle = "#fffefd31";
 		context.fillRect(upperLeft.x, upperLeft.y, lowerRight.x - upperLeft.x, ground - upperLeft.y);
 		for (let index = Math.ceil(bounds.minX / gridFt); index * gridFt <= bounds.maxX; index += 1) {
-			const x = toScreen(index * gridFt, groundFt).x;
+			const x = toScreen(index * gridFt, groundFt).x + offsetPx;
 			context.strokeStyle = index % 4 === 0 ? "#2c636765" : "#2c636733";
 			context.beginPath();
 			context.moveTo(x, upperLeft.y);
@@ -12459,7 +12696,7 @@
 		context.fillStyle = "#253f32";
 		context.fillRect(upperLeft.x, ground - 1, lowerRight.x - upperLeft.x, 2);
 	}
-	function mountScene(canvas, drawOverlay) {
+	function mountScene(canvas, drawOverlay, groundOffsetIn = () => 0) {
 		const context = canvas.getContext("2d");
 		if (!context) return;
 		const drawingContext = context;
@@ -12472,7 +12709,7 @@
 			if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
 			if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
 			drawingContext.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-			drawScene(drawingContext, width, height);
+			drawScene(drawingContext, width, height, groundOffsetIn());
 			drawOverlay(drawingContext, createViewport(width, height, playableBoundsFt));
 		}
 		let pending = false;
@@ -12523,6 +12760,7 @@
 	var deleteButton = document.querySelector("#delete-tool");
 	var figureButton = document.querySelector("#figure-tool");
 	var placementHelp = document.getElementById("placement-help");
+	var stressLegend = document.getElementById("stress-legend");
 	var objectCount = document.getElementById("object-count");
 	var objectList = document.getElementById("object-list");
 	var cost = document.getElementById("house-cost");
@@ -12542,6 +12780,9 @@
 	var message;
 	var buildRotation = 0;
 	var nextNumber = 1;
+	var simulationHouse;
+	var activePhysics;
+	var groundOffsetIn = 0;
 	var resizeDrag;
 	function currentPart() {
 		return material.value;
@@ -12766,8 +13007,41 @@
 		const world = createViewport(rect.width, rect.height, rules_default.editor.playableBoundsFt).toWorld(event.clientX - rect.left, event.clientY - rect.top);
 		return [world.x * 12, world.y * 12];
 	}
+	function transformToBody(physics, id, member, point) {
+		const [originX, originY] = member.originIn;
+		const angle = (member.rotationDeg ?? 0) * Math.PI / 180;
+		const x = point[0] - originX;
+		const y = point[1] - originY;
+		const local = [x * Math.cos(angle) + y * Math.sin(angle), -x * Math.sin(angle) + y * Math.cos(angle)];
+		return physics.worldPointIn(id, local);
+	}
 	var refreshScene = mountScene(canvas, (ctx, viewport) => {
 		const project = ([x, y]) => viewport.toScreen(x / 12, y / 12);
+		const sceneHouse = simulationHouse;
+		const physics = activePhysics;
+		if (phase !== "editing" && sceneHouse && physics) {
+			const memberPolygons = new Map(Object.entries(sceneHouse.members).map(([id, member]) => [id, memberVerticesIn(member).map((point) => physics.worldPointIn(id, point))]));
+			const finishPolygons = new Map(Object.entries(sceneHouse.finishes).map(([id, finish]) => {
+				const host = sceneHouse.members[finish.host];
+				return [id, finishOutline(sceneHouse, finish).map((point) => transformToBody(physics, finish.host, host, point))];
+			}));
+			let figure = sceneHouse.figure;
+			if (figure && sceneHouse.members[figure.floor]) figure = {
+				...figure,
+				feetIn: transformToBody(physics, figure.floor, sceneHouse.members[figure.floor], figure.feetIn)
+			};
+			drawSimulation(ctx, project, sceneHouse, {
+				memberPolygons,
+				finishPolygons,
+				utilizationByMember: physics.memberConnectionUtilization(),
+				failedMemberIds: physics.failedMemberIds(),
+				brokenConnectionPoints: physics.brokenConnections().map(({ pointIn }) => pointIn),
+				figure
+			});
+			resizeGroup.hidden = true;
+			for (const button of resizeButtons) button.hidden = true;
+			return;
+		}
 		const displayHouse = resizeDrag?.result?.house ?? house;
 		const rejected = resizeDrag?.result?.issue && resizeDrag;
 		const ghost = rejected ? {
@@ -12791,7 +13065,7 @@
 			button.setAttribute("aria-label", handle.label);
 			button.textContent = handle.horizontal ? "↔" : "↕";
 		}
-	});
+	}, () => groundOffsetIn);
 	function finishResize(apply) {
 		const drag = resizeDrag;
 		if (!drag) return;
@@ -13013,13 +13287,70 @@
 		tools.hidden = !editing;
 		placementHelp.hidden = !editing;
 		runPanel.hidden = editing;
-		editHouse.hidden = editing;
+		editHouse.hidden = next !== "results";
+		stressLegend.hidden = editing;
 		pointer = void 0;
 		if (editing) editorTitle.focus();
 		else runTitle.focus();
 		refreshPreview();
 	}
 	var runFlow = createRunFlow(showPhase);
+	function animateEarthquake(simulation) {
+		const stepS = 1 / rules_default.physics.stepsPerSecond;
+		return new Promise((resolve, reject) => {
+			let previousTimestamp;
+			let accumulatorS = 0;
+			let stopped = false;
+			const resetClock = () => {
+				previousTimestamp = void 0;
+				accumulatorS = 0;
+			};
+			const onVisibilityChange = () => resetClock();
+			const finish = (error) => {
+				if (stopped) return;
+				stopped = true;
+				document.removeEventListener("visibilitychange", onVisibilityChange);
+				if (error !== void 0) reject(error);
+				else resolve();
+			};
+			const frame = (timestamp) => {
+				if (stopped) return;
+				if (document.hidden) {
+					resetClock();
+					requestAnimationFrame(frame);
+					return;
+				}
+				if (previousTimestamp !== void 0) accumulatorS += Math.max(0, (timestamp - previousTimestamp) / 1e3);
+				previousTimestamp = timestamp;
+				try {
+					while (accumulatorS + Number.EPSILON >= stepS && !simulation.complete) {
+						simulation.step();
+						accumulatorS -= stepS;
+					}
+					groundOffsetIn = simulation.currentGroundDisplacementIn;
+					const shakingElapsedS = Math.min(simulation.currentTimeS, rules_default.earthquake.shakingS);
+					runTitle.textContent = simulation.currentTimeS < rules_default.earthquake.shakingS ? "Earthquake shaking in progress" : "Post-earthquake settling";
+					runSummary.textContent = [
+						`Earthquake difficulty: ${simulation.waveform.magnitude} (${rules_default.units.magnitude}).`,
+						`Shaking: ${number.format(shakingElapsedS)} s of ${rules_default.earthquake.shakingS} s.`,
+						`Ground displacement: ${number.format(groundOffsetIn)} in.`,
+						`Peak input acceleration: ${number.format(simulation.measuredPeakGroundAccelerationFtPerS2)} ft/s².`,
+						`Broken connections: ${simulation.physics.brokenConnections().length}.`
+					].join(" ");
+					refreshScene?.();
+					if (simulation.complete) {
+						finish();
+						return;
+					}
+					requestAnimationFrame(frame);
+				} catch (error) {
+					finish(error);
+				}
+			};
+			document.addEventListener("visibilitychange", onVisibilityChange);
+			requestAnimationFrame(frame);
+		});
+	}
 	startTest.addEventListener("click", () => {
 		issue = validateHouse(house);
 		if (issue) {
@@ -13027,34 +13358,68 @@
 			return;
 		}
 		const design = structuredClone(house);
-		let simulation;
+		const selectedMagnitude = Number(magnitude.value);
+		simulationHouse = design;
+		activePhysics = void 0;
+		groundOffsetIn = 0;
 		runSummary.textContent = "Preparing the physics model from the editable house.";
 		runFlow.start({
 			async prepare() {
-				simulation = createHousePhysics(design);
+				activePhysics = createHousePhysics(design);
 			},
 			async simulate() {
 				await new Promise((resolve) => requestAnimationFrame(() => resolve()));
-				const result = settlePhysicsUnderGravity(simulation);
-				runTitle.textContent = result.failureReasons.length ? "Self-weight failure" : "Gravity settling complete";
-				const summary = [
-					`${result.totalMemberCount} members · ${design.joints.length} joints · ${costLabel(houseCost(design))}`,
-					`Settled for ${number.format(result.durationS)} s at ${rules_default.physics.stepsPerSecond} Hz.`,
-					`Ground support reaction: ${number.format(result.groundSupportReactionLbf)} lbf.`,
-					`Maximum joint drift: ${number.format(result.maximumJointDriftIn)} in.`,
-					`Maximum connection utilization: ${number.format(result.maximumConnectionUtilization * 100)}%.`
+				const physics = activePhysics;
+				if (!physics) throw new Error("Physics model was not prepared.");
+				const gravity = settlePhysicsUnderGravity(physics);
+				const initialSummary = [
+					`${gravity.totalMemberCount} members · ${design.joints.length} joints · ${costLabel(houseCost(design))}`,
+					`Gravity settling: ${number.format(gravity.durationS)} s at ${rules_default.physics.stepsPerSecond} Hz.`,
+					`Ground support reaction: ${number.format(gravity.groundSupportReactionLbf)} lbf.`,
+					`Maximum joint drift: ${number.format(gravity.maximumJointDriftIn)} in.`,
+					`Maximum connection utilization: ${number.format(gravity.maximumConnectionUtilization * 100)}%.`
 				];
-				if (result.failureReasons.length) summary.push(...result.failureReasons);
-				else summary.push("The structure supported its own weight. Earthquake loading is added in Stage E.");
-				runSummary.textContent = summary.join(" ");
+				if (gravity.failureReasons.length) {
+					runTitle.textContent = "Self-weight failure";
+					runSummary.textContent = [...initialSummary, ...gravity.failureReasons].join(" ");
+					return;
+				}
+				const earthquakeSimulation = new EarthquakeSimulation(physics, selectedMagnitude);
+				runTitle.textContent = "Earthquake shaking in progress";
+				runSummary.textContent = `The structure supported its own weight. Earthquake difficulty: ${selectedMagnitude} (${rules_default.units.magnitude}).`;
+				refreshScene?.();
+				await animateEarthquake(earthquakeSimulation);
+				const result = earthquakeSimulation.result();
+				runTitle.textContent = "Earthquake test complete";
+				runSummary.textContent = [
+					...initialSummary,
+					`Earthquake difficulty: ${result.magnitude} (${rules_default.units.magnitude}).`,
+					`Earthquake duration: ${number.format(result.durationS)} s (${number.format(result.shakingS)} s shaking, ${number.format(rules_default.earthquake.postShakeSettlingS)} s settling).`,
+					`Target peak ground acceleration: ${number.format(result.targetPeakGroundAccelerationFtPerS2)} ft/s².`,
+					`Measured peak ground acceleration: ${number.format(result.measuredPeakGroundAccelerationFtPerS2)} ft/s².`,
+					`Maximum ground displacement: ${number.format(result.maximumGroundDisplacementIn)} in.`,
+					`Broken connections: ${result.brokenConnections.length}.`,
+					`Failed structural members: ${result.failedMemberIds.length} of ${gravity.totalMemberCount} members.`,
+					`Maximum connection utilization: ${number.format(result.maximumConnectionUtilization * 100)}%.`,
+					"The final structure remains visible for review."
+				].join(" ");
 			}
 		}).catch((error) => {
 			const reason = error instanceof Error ? error.message : "Unknown physics error.";
+			activePhysics = void 0;
+			simulationHouse = void 0;
+			groundOffsetIn = 0;
 			runTitle.textContent = "Physics test stopped";
 			runSummary.textContent = `The simulation stopped: ${reason} The editable design is preserved. Choose Edit House to return.`;
 			showPhase("results");
 		});
 	});
-	editHouse.addEventListener("click", () => showPhase("editing"));
+	editHouse.addEventListener("click", () => {
+		activePhysics = void 0;
+		simulationHouse = void 0;
+		groundOffsetIn = 0;
+		runFlow.edit();
+		showPhase("editing");
+	});
 	activateCategory(category);
 })();

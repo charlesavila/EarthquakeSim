@@ -55,6 +55,7 @@
         <div class="test-settings">
           <label for="magnitude">Earthquake difficulty (magnitude)</label>
           <select id="magnitude"></select>
+          <p>Magnitude selects simplified in-game shaking levels.</p>
         </div>
 
         <div class="test-actions">
@@ -100,6 +101,10 @@
           <span>Ground elevation <strong id="ground-elevation"></strong></span>
           <span class="snap-key" aria-hidden="true"></span><span>Snap point</span>
           <span class="joint-key" aria-hidden="true"></span><span>Connected joint</span>
+          <div id="stress-legend" class="stress-legend" role="img" aria-label="Connection utilization (%)" hidden>
+            <strong>Connection utilization (%)</strong>
+            <span class="stress-gradient" aria-hidden="true"></span><span>0%</span><span>100%</span>
+          </div>
           <p id="placement-help" aria-live="polite"></p>
         </footer>
       </section>

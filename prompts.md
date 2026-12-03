@@ -83,3 +83,10 @@
 - Asked: Build Stage D from the project plan.
 - Changed: Added a Planck.js physics adapter with a customary-to-SI conversion boundary, gravity settling and joint reaction/utilization reporting, catalog-driven weld presets, solver and drift guards, and focused mechanical tests. Connected Start Test to the gravity run, documented the physics model and conversion rules, added report assertions to a browser test, and regenerated the standalone editor bundle.
 - Worked: Stage A validation passed, all 30 unit tests passed, and the production typecheck/build passed. The gravity-report browser scenario and the ceiling cases passed. The full browser suite has one known pre-existing wall-move failure: Start Test remains disabled after the test moves a wall with ArrowRight.
+
+## Request to build Stage E
+
+- Entered by: Charles (from git config user.name).
+- Asked: Build Stage E from the project plan.
+- Changed: Added a seeded, magnitude-scaled earthquake waveform and drove the kinematic ground from its fixed-step velocity. Added sustained connection failure, persistent member identities, stress tinting and broken-joint markers, fixed-step animation with hidden-tab pause, in-game shaking guidance, browser and mechanical tests, and Stage E validation notes. Regenerated the standalone editor bundle.
+- Worked: Stage A validation and all 34 unit tests passed. The production build passed; earthquake progress, weak-joint breakage, visibility pause, and the magnitude checks passed. The full browser suite has 11 of 12 tests passing; the remaining failure is the previously observed wall-move case where Start Test stays disabled after ArrowRight.

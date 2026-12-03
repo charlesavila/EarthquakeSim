@@ -247,6 +247,7 @@ button, select, summary { cursor: pointer; }
 .selection .part-price { color: #365944; font-weight: 700; }
 
 .test-settings { border-top: 1px solid var(--line); padding-top: 14px; }
+.test-settings p { margin-top: 5px; color: var(--muted); font-size: 0.75rem; }
 
 .primary-button {
   min-height: 42px;
@@ -371,6 +372,9 @@ button, select, summary { cursor: pointer; }
 .ground-key { width: 17px; border-top: 2px solid #253f32; }
 .joint-key { width: 8px; height: 8px; border-radius: 50%; background: #276d50; margin-left: 6px; }
 .snap-key { width: 8px; height: 8px; border: 1px solid #456652; border-radius: 50%; background: #fffbe9; margin-left: 6px; }
+.stress-legend { display: flex; align-items: center; gap: 5px; color: var(--ink); font-size: 0.72rem; white-space: nowrap; }
+.stress-legend strong { font-size: inherit; }
+.stress-gradient { width: 76px; height: 8px; border: 1px solid #283d32; border-radius: 4px; background: linear-gradient(90deg, #9b8064, #e3342f); }
 .scene-footer strong { color: var(--ink); font-weight: 700; }
 #placement-help { color: #355243; flex: 1 1 190px; text-align: right; }
 #placement-help[data-error], #test-help[data-error] { color: #9d2e24; }

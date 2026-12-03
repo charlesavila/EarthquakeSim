@@ -32,6 +32,7 @@ test('the production editor exposes the catalog and labeled controls', async ({ 
 
   const magnitude = page.getByLabel('Earthquake difficulty (magnitude)');
   await expect(magnitude.locator(':checked')).toHaveText('Magnitude 4 (dimensionless)');
+  await expect(page.getByText('Magnitude selects simplified in-game shaking levels.')).toBeVisible();
   await magnitude.selectOption('9');
   await expect(magnitude.locator(':checked')).toHaveText('Magnitude 9 (dimensionless)');
   await expect(page.getByRole('button', { name: 'Start Test' })).toBeDisabled();

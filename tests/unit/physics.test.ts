@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import references from '../../game-data/reference-designs.json';
 import type { House } from '../../src/house';
-import { connectionUtilization, physicsUnits, settleHouseUnderGravity, StructuralPhysics } from '../../src/physics';
+import { ConnectionFailureExposure, connectionUtilization, physicsUnits, settleHouseUnderGravity, StructuralPhysics } from '../../src/physics';
 
 function fixture(name: keyof typeof references.designs) {
   return structuredClone(references.designs[name]) as unknown as House;
@@ -98,6 +98,17 @@ describe('structural physics', () => {
     expect(connectionUtilization({ axialLbf: 0, shearLbf: 90, momentLbfFt: 0 }, capacity)).toBeCloseTo(0.9);
     expect(connectionUtilization({ axialLbf: 0, shearLbf: 110, momentLbfFt: 0 }, capacity)).toBeCloseTo(1.1);
     expect(connectionUtilization({ axialLbf: 0, shearLbf: 100, momentLbfFt: 0 }, capacity)).toBe(1);
+  });
+
+  it('breaks at or above capacity only after continuous overload and resets exposure below capacity', () => {
+    const exposure = new ConnectionFailureExposure();
+    for (let step = 0; step < 6; step += 1) expect(exposure.update('equality', 1)).toBe(step === 5);
+    for (let step = 0; step < 100; step += 1) expect(exposure.update('below', 0.9)).toBe(false);
+    for (let step = 0; step < 3; step += 1) expect(exposure.update('reset', 1.1)).toBe(false);
+    expect(exposure.update('reset', 0.99)).toBe(false);
+    for (let step = 0; step < 5; step += 1) expect(exposure.update('reset', 1.1)).toBe(false);
+    expect(exposure.update('reset', 1.1)).toBe(true);
+    expect(() => exposure.update('invalid', Number.NaN)).toThrow('Non-finite physics value');
   });
 
   it('settles the stable reference under gravity and detects the unsupported reference', () => {
