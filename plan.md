@@ -125,7 +125,7 @@ Choose **Place figure** and click inside the house to snap its feet to the floor
 - Calculate connection utilization as the maximum of axial demand/capacity, shear demand/capacity, and moment demand/capacity. For this initial model, a ratio of 1.0 (dimensionless) means the prescribed capacity has been reached.
 - Use a fixed physics time step, initially 1/120 s, independent of rendering. Check whether smaller steps or more solver iterations are needed for stiff or heavily connected designs. See the engine's [simulation guidance](https://piqnt.dev/planck.js/docs/world/simulation.html).
 - Settle structures under gravity before earthquake input begins. A structure that collapses during settling receives a structural failure result with the explanation that it could not support its own weight.
-- Check for non-finite values, excessive joint drift, and invalid physics state. A numerical error ends the run with an error message and preserves the editable design; it must not produce a valid score.
+- During gravity settling, check for non-finite values, excessive joint drift, and invalid physics state. A numerical error ends the run with an error message and preserves the editable design; it must not produce a valid score.
 
 ### How we will test it
 
@@ -145,11 +145,11 @@ Use mechanical fixtures whose expected loads are independent of the implementati
 - Add whole-number magnitude settings from magnitude 4 through magnitude 9, each labeled as dimensionless.
 - Scale target wave amplitude tenfold per whole magnitude step from a magnitude 4 baseline. This is an intentionally aggressive game rule, not a prediction of local ground acceleration.
 - Generate repeatable horizontal ground motion from a fixed seed and a smooth waveform envelope. Store displacement, velocity, and acceleration consistently so the visible moving ground matches the physical input.
-- Drive a kinematic ground body and its attached foundations; avoid applying a second copy of earthquake loading through additional inertial forces.
+- Drive a kinematic ground body and its permanently anchored foundation; the ground anchor does not break under earthquake loading. Avoid applying a second copy of earthquake loading through additional inertial forces.
 - Use the proposed game-difficulty table below. Shaking lasts 12 s, followed by a settling period of 5 s. Keep waveform shape and duration fixed when comparing difficulty levels.
-- Hide the construction menu during simulation. Keep the sky as a visual reference while the ground and house visibly move left and right.
+- Hide the construction menu during simulation. Keep the sky as a visual reference, move the translucent grid backing with its grid lines and ground, and move the forest background at half the ground displacement to create parallax.
 - Color each member according to its most highly utilized connection. Show a legend labeled `Connection utilization (%)`, and retain an obvious appearance for broken connections.
-- Break a joint when utilization remains at or above 1.0 (dimensionless) continuously for a proposed duration of 0.05 s; reset that exposure timer when demand falls below capacity. Track exposure in simulated time, independent of display frame rate. Remove failed joints after the physics step, then let detached pieces fall and collide.
+- Keep the foundation permanently attached to the ground and move it with the kinematic ground body. Break other joints when utilization remains at or above 1.0 (dimensionless) continuously for 0.05 s, or immediately if joint drift exceeds 12 in; reset overload exposure when demand falls below capacity. Track exposure in simulated time, independent of display frame rate. Remove failed joints after the physics step, then let detached pieces fall and collide.
 - Record failure events against original placed-object identities. A member with several broken joints is still counted as a failed member only once.
 
 | Magnitude (dimensionless) | Target peak ground acceleration (ft/s²) |
@@ -165,9 +165,9 @@ These are proposed game settings, not a physical conversion from earthquake magn
 
 ### How we will test it
 
-Run the same stable house at magnitudes 4 and 9 (dimensionless) with the same seed. Confirm the target amplitude increases tenfold per whole magnitude step, measured input acceleration matches its configured target within a relative error of 1%, the standard house remains intact at magnitude 4, and magnitude 9 breaks its ground anchor so no structural members remain anchored. Verify that weak connections also break under magnitude 9 input.
+Run the same stable house at magnitudes 4 and 9 (dimensionless) with the same seed. Confirm the target amplitude increases tenfold per whole magnitude step, measured input acceleration matches its configured target within a relative error of 1%, the standard house remains intact at magnitude 4, and its foundation stays anchored at magnitude 9 while breakable structural joints fail. Verify that weak connections also break under magnitude 9 input.
 
-Run deliberately weak and standard-connection fixtures under identical magnitude 9 input. Check the logged demand against the capacity, watch overloaded connections become red and break, and confirm that falling pieces collide instead of disappearing.
+Run deliberately weak and standard-connection fixtures under identical magnitude 9 input. Check the logged demand against the capacity, watch overloaded connections become red and break, and confirm that falling pieces collide instead of disappearing. Compare scene frames during shaking to verify the grid backing moves with the grid and the forest shifts by half the ground displacement while the sky remains fixed.
 
 Repeat the run with different rendering rates. Physics outcomes and final scores should remain unchanged in the same browser and build. Pause simulation time when the tab is hidden instead of performing a large catch-up step on return.
 
@@ -267,7 +267,7 @@ The material library contains the current validation cases, including the Stage 
 | Failure threshold | A shear demand of 90 lbf against capacity of 100 lbf remains intact; demands of 100 lbf and 110 lbf fail after the prescribed continuous exposure duration. Shorter overloads and timer resets are checked separately. | Stage D evaluator; Stage E integration |
 | Gravity stability | A stable anchored reference house settles without spontaneous growing motion; the unsupported structural fixture fails under its own weight with a clear reason. | Stage D |
 | Earthquake input | Each allowed magnitude uses the configured waveform. Target amplitude is tenfold per magnitude step, measured peak acceleration matches the target within a relative error of 1%, and input is applied only once. | Stage E |
-| Damage and animation | Utilization drives the legend and red stress tint. The stable reference loses its ground anchor at magnitude 9 (dimensionless), weak reference joints break, fragments collide, and the stable reference remains intact at magnitude 4 (dimensionless). | Stage E |
+| Damage and animation | Utilization drives the legend and red stress tint. The stable foundation remains anchored at magnitude 9 (dimensionless), breakable structural joints fail, fragments collide, and the stable reference remains intact at magnitude 4 (dimensionless). | Stage E |
 | Repeatability | Repeating the same house, seed, and difficulty in the same browser/build produces the same break events and score. Rendering-rate changes and hidden-tab pauses do not change the outcome. | Stage E |
 | House result | Stable, connected shelter passes. Insufficient intact structure, lost shelter, or continuing structural motion fails with a specific explanation. Test immediately below, at, and above the percentage/speed boundaries. | Stage F |
 | Figure result | Protected reference figure survives; controlled impact/crushing fixtures trigger the configured boundaries; safe floor support does not. House and figure outcomes are independent. | Stage F |

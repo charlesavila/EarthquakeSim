@@ -50,7 +50,32 @@ function tree(context: CanvasRenderingContext2D, x: number, base: number, height
   }
 }
 
-function landscape(context: CanvasRenderingContext2D, width: number, height: number, ground: number, groundOffsetPx: number) {
+function forest(context: CanvasRenderingContext2D, width: number, ground: number, offsetPx: number) {
+  const tileOffsetPx = ((offsetPx % width) + width) % width;
+  context.save();
+  context.beginPath();
+  context.rect(0, 0, width, ground);
+  context.clip();
+  for (let tile = -1; tile <= 1; tile += 1) {
+    const tileX = tile * width + tileOffsetPx;
+    context.save();
+    context.translate(tileX, 0);
+    ridge(context, width, ground, [0.78, 0.64, 0.75, 0.84, 0.70, 0.60, 0.78], '#a1c4b7');
+    ridge(context, width, ground, [0.88, 0.73, 0.80, 0.91, 0.83, 0.75, 0.88], '#a2c894');
+    ridge(context, width, ground, [0.88, 0.84, 0.91, 0.95, 0.94, 0.85, 0.88], '#8ab47a');
+    ridge(context, width, ground, [0.96, 0.94, 0.97, 0.97, 0.95, 0.94, 0.96], '#9cc273');
+    tree(context, width * 0.069, ground * 0.93, Math.min(width, ground) * 0.135, '#669166');
+    tree(context, width * 0.104, ground * 0.95, Math.min(width, ground) * 0.083, '#769e6e');
+    tree(context, width * 0.906, ground * 0.94, Math.min(width, ground) * 0.10, '#739b68');
+    tree(context, width * 0.945, ground * 0.95, Math.min(width, ground) * 0.148, '#608b58');
+    tree(context, width * 0.974, ground * 0.96, Math.min(width, ground) * 0.075, '#7da16b');
+    context.restore();
+  }
+  context.restore();
+}
+
+function landscape(context: CanvasRenderingContext2D, width: number, height: number, ground: number,
+  groundOffsetPx: number, forestOffsetPx: number) {
   const sky = context.createLinearGradient(0, 0, 0, ground);
   sky.addColorStop(0, '#82c6ef');
   sky.addColorStop(0.67, '#c8eafa');
@@ -75,15 +100,7 @@ function landscape(context: CanvasRenderingContext2D, width: number, height: num
   cloud(context, width * 0.91, ground * 0.36, unit * 0.10);
   cloud(context, width * 0.06, ground * 0.57, unit * 0.065);
 
-  ridge(context, width, ground, [0.78, 0.64, 0.75, 0.84, 0.70, 0.60, 0.74], '#a1c4b7');
-  ridge(context, width, ground, [0.88, 0.73, 0.80, 0.91, 0.83, 0.75, 0.77], '#a2c894');
-  ridge(context, width, ground, [0.88, 0.84, 0.91, 0.95, 0.94, 0.85, 0.81], '#8ab47a');
-  ridge(context, width, ground, [0.96, 0.94, 0.97, 0.97, 0.95, 0.94, 0.91], '#9cc273');
-  tree(context, width * 0.069, ground * 0.93, unit * 0.135, '#669166');
-  tree(context, width * 0.104, ground * 0.95, unit * 0.083, '#769e6e');
-  tree(context, width * 0.906, ground * 0.94, unit * 0.10, '#739b68');
-  tree(context, width * 0.945, ground * 0.95, unit * 0.148, '#608b58');
-  tree(context, width * 0.974, ground * 0.96, unit * 0.075, '#7da16b');
+  forest(context, width, ground, forestOffsetPx);
 
   context.save();
   context.beginPath();
@@ -111,7 +128,7 @@ function landscape(context: CanvasRenderingContext2D, width: number, height: num
   context.restore();
 }
 
-function drawScene(context: CanvasRenderingContext2D, width: number, height: number, groundOffsetIn: number) {
+export function drawScene(context: CanvasRenderingContext2D, width: number, height: number, groundOffsetIn: number) {
   const bounds = playableBoundsFt;
   const { toScreen } = createViewport(width, height, bounds);
   const upperLeft = toScreen(bounds.minX, bounds.maxY);
@@ -119,12 +136,16 @@ function drawScene(context: CanvasRenderingContext2D, width: number, height: num
   const ground = lowerRight.y;
   const offsetPx = toScreen(groundOffsetIn / INCHES_PER_FOOT, 0).x - toScreen(0, 0).x;
 
-  landscape(context, width, height, ground, offsetPx);
+  landscape(context, width, height, ground, offsetPx, offsetPx * 0.5);
+  context.save();
+  context.beginPath();
+  context.rect(0, upperLeft.y, width, ground - upperLeft.y);
+  context.clip();
+  context.translate(offsetPx, 0);
   context.fillStyle = '#fffefd31';
   context.fillRect(upperLeft.x, upperLeft.y, lowerRight.x - upperLeft.x, ground - upperLeft.y);
-
   for (let index = Math.ceil(bounds.minX / gridFt); index * gridFt <= bounds.maxX; index += 1) {
-    const x = toScreen(index * gridFt, groundFt).x + offsetPx;
+    const x = toScreen(index * gridFt, groundFt).x;
     context.strokeStyle = index % 4 === 0 ? '#2c636765' : '#2c636733';
     context.beginPath();
     context.moveTo(x, upperLeft.y);
@@ -139,6 +160,7 @@ function drawScene(context: CanvasRenderingContext2D, width: number, height: num
     context.lineTo(lowerRight.x, y);
     context.stroke();
   }
+  context.restore();
 
   context.fillStyle = '#56754b';
   context.fillRect(0, ground - 1, width, 2);

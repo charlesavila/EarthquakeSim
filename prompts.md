@@ -97,3 +97,10 @@
 - Asked: Make the magnitude scale logarithmic like in real life and make magnitude 9 destroy just about any design. Selected tenfold wave amplitude per whole magnitude step, retaining the magnitude 4 baseline of 1.6 ft/s².
 - Changed: Replaced the fixed acceleration table with a configured tenfold-per-step scale for magnitudes 4 through 9, yielding 160,000 ft/s² at magnitude 9. Updated waveform tests, reference-design expectations, Stage A rule validation, the plan and material-library guidance, and regenerated the standalone editor.
 - Worked: Stage A validation and all 34 unit tests passed. The standard reference remains anchored at magnitude 4 and loses its ground anchor at magnitude 9; the weak reference also fails at magnitude 9, with deterministic replay. The production typecheck/build passed. The full browser suite passed 11 of 12 cases, including the magnitude 9 earthquake case; the remaining failure is the previously observed, unrelated wall-move test where Start Test stays disabled after ArrowRight.
+
+## Request: Fix the earthquake ground and background motion
+
+- Entered by: Charles (from git config user.name).
+- Asked: Keep the foundation fixed to the ground during shaking; move the translucent grid backing with the grid; move the forest background at half the ground displacement for parallax.
+- Changed: Made ground-anchor joints permanent and switch their foundations to kinematic bodies moving in lockstep with the ground. During shaking, joints exceeding 12 in of drift fail instead of stopping the simulation. Translated the grid backing and its lines together and added a repeating half-displacement parallax shift for the forest. Added focused physics and scene tests and updated Stage E validation guidance.
+- Worked: Stage A validation and all 37 unit tests passed; typecheck, production build, and standalone bundle generation passed. The magnitude 9 browser scenario passed. The full browser suite passed 11 of 12 cases; the remaining failure is the previously known, unrelated wall-move test where Start Test stays disabled after ArrowRight.

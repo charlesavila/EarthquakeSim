@@ -37,6 +37,63 @@ describe('structural physics', () => {
     expect(Math.abs(simulation.groundSupportReactionLbf() - 100) / 100).toBeLessThan(0.05);
   });
 
+  it('keeps the foundation fixed to the ground when its reaction exceeds the breakable-joint capacity', () => {
+    const simulation = new StructuralPhysics(false);
+    simulation.addBody({
+      id: 'foundation',
+      originIn: [0, 6],
+      verticesIn: [[-6, -6], [6, -6], [6, 6], [-6, 6]],
+      weightLbf: 100,
+      loadAxis: 'x',
+      gravityScale: 0,
+    });
+    simulation.connect({
+      id: 'ground-anchor',
+      supportId: 'ground',
+      seatId: 'foundation',
+      anchorIn: [0, 0],
+      presetId: 'ground-anchor',
+      loadAxis: 'x',
+    });
+
+    for (let step = 0; step < 30; step += 1) {
+      simulation.applyForceLbf('foundation', [100000, 0], [0, 6]);
+      simulation.step();
+    }
+
+    expect(simulation.connectionReactions()[0].utilization).toBeGreaterThan(1);
+    expect(simulation.brokenConnections()).toEqual([]);
+    expect(simulation.anchoredBodyIds()).toContain('foundation');
+  });
+
+  it('moves the foundation in lockstep with the kinematic ground', () => {
+    const simulation = new StructuralPhysics(false);
+    simulation.addBody({
+      id: 'foundation',
+      originIn: [0, 0],
+      verticesIn: [[-6, -6], [6, -6], [6, 6], [-6, 6]],
+      weightLbf: 100,
+      loadAxis: 'x',
+      gravityScale: 0,
+    });
+    simulation.connect({
+      id: 'ground-anchor',
+      supportId: 'ground',
+      seatId: 'foundation',
+      anchorIn: [0, 0],
+      presetId: 'ground-anchor',
+      loadAxis: 'x',
+    });
+
+    for (const velocityFtPerS of [120, -50000, 80000, 0]) {
+      simulation.step(velocityFtPerS);
+      expect(simulation.bodyState('foundation').positionIn).toEqual(simulation.groundSurfacePositionIn);
+    }
+
+    expect(simulation.brokenConnections()).toEqual([]);
+    expect(simulation.anchoredBodyIds()).toContain('foundation');
+  });
+
   it('measures 100 lbf shear and 1,000 lbf·ft moment at a 10 ft cantilever support', () => {
     const simulation = new StructuralPhysics(false);
     simulation.addBody({

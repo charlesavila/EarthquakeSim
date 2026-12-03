@@ -62,17 +62,16 @@ describe('earthquake simulation', () => {
     }
   });
 
-  it('unanchors the standard design at magnitude 9 and replays weak-design failures deterministically', () => {
+  it('keeps the foundation anchored at magnitude 9 and replays weak-design failures deterministically', () => {
     const stableAtFour = runDesign('stable-anchored', 4);
     const stable = runDesign('stable-anchored', 9);
     const weak = runDesign('weak-connections', 9);
     const repeatedWeak = runDesign('weak-connections', 9);
     expect(stableAtFour.result.brokenConnections).toHaveLength(0);
     expect(stableAtFour.anchoredMemberIds).toHaveLength(6);
-    expect(stable.anchoredMemberIds).toHaveLength(0);
-    expect(stable.result.brokenConnections).toEqual(expect.arrayContaining([
-      expect.objectContaining({ supportId: 'ground', seatId: 'foundation' }),
-    ]));
+    expect(stable.anchoredMemberIds).toContain('foundation');
+    expect(stable.anchoredMemberIds.length).toBeLessThan(6);
+    expect(stable.result.brokenConnections.every(({ supportId }) => supportId !== 'ground')).toBe(true);
     expect(weak.result.brokenConnections.length).toBeGreaterThan(0);
     expect(weak.result.brokenConnections.map(({ id }) => id)).toEqual(repeatedWeak.result.brokenConnections.map(({ id }) => id));
     expect(weak.result.failedMemberIds).toEqual(repeatedWeak.result.failedMemberIds);

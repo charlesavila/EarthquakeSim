@@ -11893,6 +11893,7 @@
 	var kilogramsPerSlug = 14.59390293720636;
 	var newtonMetresPerLbfFoot = newtonsPerLbf * metresPerFoot;
 	var fixedTimeStepS = 1 / rules_default.physics.stepsPerSecond;
+	var groundHalfHeightM = .5;
 	var physicsUnits = {
 		inchesToMetres: (inches) => inches * metresPerInch,
 		metresToInches: (metres) => metres / metresPerInch,
@@ -11978,14 +11979,15 @@
 		ground;
 		bodies = /* @__PURE__ */ new Map();
 		connections = /* @__PURE__ */ new Map();
+		groundAnchoredBodies = /* @__PURE__ */ new Set();
 		broken = /* @__PURE__ */ new Map();
 		failureExposure = new ConnectionFailureExposure();
 		groundMotionEnabled = false;
+		currentDriftConnectionId = "";
 		maximumJointDriftIn = 0;
 		constructor(gravityEnabled = true) {
 			const gravityMPerS2 = rules_default.physics.gravityFtPerS2 * metresPerFoot;
 			this.world = new World({ gravity: new Vec2(0, gravityEnabled ? -gravityMPerS2 : 0) });
-			const groundHalfHeightM = .5;
 			this.ground = this.world.createBody({
 				type: "static",
 				position: new Vec2(0, -.5)
@@ -12046,15 +12048,23 @@
 				loadAxis,
 				capacity: preset
 			});
+			if (supportId === "ground") this.groundAnchoredBodies.add(seat);
 			return id;
 		}
 		setGroundVelocityFtPerS(velocityFtPerS) {
 			assertFinite("ground velocity", velocityFtPerS);
 			if (!this.groundMotionEnabled) {
 				this.ground.setType("kinematic");
+				for (const body of this.groundAnchoredBodies) body.setType("kinematic");
 				this.groundMotionEnabled = true;
 			}
-			this.ground.setLinearVelocity(new Vec2(velocityFtPerS * metresPerFoot, 0));
+			const velocity = new Vec2(velocityFtPerS * metresPerFoot, 0);
+			this.ground.setLinearVelocity(velocity);
+			for (const body of this.groundAnchoredBodies) body.setLinearVelocity(velocity);
+		}
+		get groundSurfacePositionIn() {
+			const position = this.ground.getPosition();
+			return [position.x / metresPerInch, (position.y + groundHalfHeightM) / metresPerInch];
 		}
 		applyForceLbf(id, forceLbf, pointIn) {
 			const body = this.requireBody(id);
@@ -12065,10 +12075,16 @@
 		step(groundVelocityFtPerS) {
 			if (groundVelocityFtPerS !== void 0) this.setGroundVelocityFtPerS(groundVelocityFtPerS);
 			this.world.step(fixedTimeStepS, rules_default.physics.velocityIterations, rules_default.physics.positionIterations);
-			this.assertValidState();
 			const reactions = this.connectionReactions();
-			const breaking = reactions.filter((reaction) => this.failureExposure.update(reaction.id, reaction.utilization));
+			const overloadedConnections = new Set(reactions.filter(({ utilization, supportId }) => supportId !== "ground" && utilization >= rules_default.physics.connectionFailure.utilizationRatio).map(({ id }) => id));
+			const driftByConnection = new Map([...this.connections].map(([id, { joint }]) => [id, this.jointDriftIn(joint)]));
+			this.maximumJointDriftIn = Math.max(this.maximumJointDriftIn, ...driftByConnection.values());
+			const breaking = reactions.filter((reaction) => {
+				if (reaction.supportId === "ground") return false;
+				return this.failureExposure.update(reaction.id, reaction.utilization) || (driftByConnection.get(reaction.id) ?? 0) > rules_default.physics.maxJointDriftIn;
+			});
 			for (const reaction of breaking) this.breakConnection(reaction);
+			this.assertValidState(reactions, overloadedConnections);
 			return reactions;
 		}
 		bodyState(id) {
@@ -12152,17 +12168,26 @@
 			const verticalSupportLbf = this.connectionReactions().filter(({ supportId }) => supportId === "ground").reduce((sum, { forceLbf }) => sum + forceLbf[1], 0);
 			return Math.abs(verticalSupportLbf);
 		}
-		maximumDriftIn() {
+		maximumDriftIn(exemptDriftIds = /* @__PURE__ */ new Set()) {
 			let maximum = 0;
-			for (const { joint } of this.connections.values()) {
-				const anchorA = joint.getAnchorA();
-				const anchorB = joint.getAnchorB();
-				const driftIn = Math.hypot(anchorA.x - anchorB.x, anchorA.y - anchorB.y) / metresPerInch;
-				assertFinite("joint drift", driftIn);
-				maximum = Math.max(maximum, driftIn);
+			let observedMaximum = 0;
+			for (const [id, { joint }] of this.connections) {
+				const driftIn = this.jointDriftIn(joint);
+				observedMaximum = Math.max(observedMaximum, driftIn);
+				if (!exemptDriftIds.has(id) && driftIn > maximum) {
+					maximum = driftIn;
+					this.currentDriftConnectionId = id;
+				}
 			}
-			this.maximumJointDriftIn = Math.max(this.maximumJointDriftIn, maximum);
+			this.maximumJointDriftIn = Math.max(this.maximumJointDriftIn, observedMaximum);
 			return maximum;
+		}
+		jointDriftIn(joint) {
+			const anchorA = joint.getAnchorA();
+			const anchorB = joint.getAnchorB();
+			const driftIn = Math.hypot(anchorA.x - anchorB.x, anchorA.y - anchorB.y) / metresPerInch;
+			assertFinite("joint drift", driftIn);
+			return driftIn;
 		}
 		breakConnection(reaction) {
 			const connection = this.connections.get(reaction.id);
@@ -12185,15 +12210,16 @@
 			if (!body) throw new Error(`Missing physics body: ${id}.`);
 			return body;
 		}
-		assertValidState() {
+		assertValidState(reactions, exemptDriftIds) {
 			for (const id of this.bodies.keys()) this.bodyState(id);
-			for (const reaction of this.connectionReactions()) {
+			for (const reaction of reactions) {
 				assertFinite(`${reaction.id} axial reaction`, reaction.axialLbf);
 				assertFinite(`${reaction.id} shear reaction`, reaction.shearLbf);
 				assertFinite(`${reaction.id} moment reaction`, reaction.momentLbfFt);
 				assertFinite(`${reaction.id} utilization`, reaction.utilization);
 			}
-			if (this.maximumDriftIn() > rules_default.physics.maxJointDriftIn) throw new Error(`Physics joint drift exceeded ${rules_default.physics.maxJointDriftIn} in.`);
+			const driftIn = this.maximumDriftIn(exemptDriftIds);
+			if (driftIn > rules_default.physics.maxJointDriftIn) throw new Error(`Physics joint drift for ${this.currentDriftConnectionId} reached ${driftIn} in, exceeding ${rules_default.physics.maxJointDriftIn} in.`);
 		}
 	};
 	function createHousePhysics(house, gravityEnabled = true) {
@@ -12570,7 +12596,62 @@
 			context.fill();
 		}
 	}
-	function landscape(context, width, height, ground, groundOffsetPx) {
+	function forest(context, width, ground, offsetPx) {
+		const tileOffsetPx = (offsetPx % width + width) % width;
+		context.save();
+		context.beginPath();
+		context.rect(0, 0, width, ground);
+		context.clip();
+		for (let tile = -1; tile <= 1; tile += 1) {
+			const tileX = tile * width + tileOffsetPx;
+			context.save();
+			context.translate(tileX, 0);
+			ridge(context, width, ground, [
+				.78,
+				.64,
+				.75,
+				.84,
+				.7,
+				.6,
+				.78
+			], "#a1c4b7");
+			ridge(context, width, ground, [
+				.88,
+				.73,
+				.8,
+				.91,
+				.83,
+				.75,
+				.88
+			], "#a2c894");
+			ridge(context, width, ground, [
+				.88,
+				.84,
+				.91,
+				.95,
+				.94,
+				.85,
+				.88
+			], "#8ab47a");
+			ridge(context, width, ground, [
+				.96,
+				.94,
+				.97,
+				.97,
+				.95,
+				.94,
+				.96
+			], "#9cc273");
+			tree(context, width * .069, ground * .93, Math.min(width, ground) * .135, "#669166");
+			tree(context, width * .104, ground * .95, Math.min(width, ground) * .083, "#769e6e");
+			tree(context, width * .906, ground * .94, Math.min(width, ground) * .1, "#739b68");
+			tree(context, width * .945, ground * .95, Math.min(width, ground) * .148, "#608b58");
+			tree(context, width * .974, ground * .96, Math.min(width, ground) * .075, "#7da16b");
+			context.restore();
+		}
+		context.restore();
+	}
+	function landscape(context, width, height, ground, groundOffsetPx, forestOffsetPx) {
 		const sky = context.createLinearGradient(0, 0, 0, ground);
 		sky.addColorStop(0, "#82c6ef");
 		sky.addColorStop(.67, "#c8eafa");
@@ -12596,47 +12677,7 @@
 		cloud(context, width * .49, ground * .43, unit * .076);
 		cloud(context, width * .91, ground * .36, unit * .1);
 		cloud(context, width * .06, ground * .57, unit * .065);
-		ridge(context, width, ground, [
-			.78,
-			.64,
-			.75,
-			.84,
-			.7,
-			.6,
-			.74
-		], "#a1c4b7");
-		ridge(context, width, ground, [
-			.88,
-			.73,
-			.8,
-			.91,
-			.83,
-			.75,
-			.77
-		], "#a2c894");
-		ridge(context, width, ground, [
-			.88,
-			.84,
-			.91,
-			.95,
-			.94,
-			.85,
-			.81
-		], "#8ab47a");
-		ridge(context, width, ground, [
-			.96,
-			.94,
-			.97,
-			.97,
-			.95,
-			.94,
-			.91
-		], "#9cc273");
-		tree(context, width * .069, ground * .93, unit * .135, "#669166");
-		tree(context, width * .104, ground * .95, unit * .083, "#769e6e");
-		tree(context, width * .906, ground * .94, unit * .1, "#739b68");
-		tree(context, width * .945, ground * .95, unit * .148, "#608b58");
-		tree(context, width * .974, ground * .96, unit * .075, "#7da16b");
+		forest(context, width, ground, forestOffsetPx);
 		context.save();
 		context.beginPath();
 		context.rect(0, ground, width, height - ground);
@@ -12669,11 +12710,16 @@
 		const lowerRight = toScreen(bounds.maxX, groundFt);
 		const ground = lowerRight.y;
 		const offsetPx = toScreen(groundOffsetIn / 12, 0).x - toScreen(0, 0).x;
-		landscape(context, width, height, ground, offsetPx);
+		landscape(context, width, height, ground, offsetPx, offsetPx * .5);
+		context.save();
+		context.beginPath();
+		context.rect(0, upperLeft.y, width, ground - upperLeft.y);
+		context.clip();
+		context.translate(offsetPx, 0);
 		context.fillStyle = "#fffefd31";
 		context.fillRect(upperLeft.x, upperLeft.y, lowerRight.x - upperLeft.x, ground - upperLeft.y);
 		for (let index = Math.ceil(bounds.minX / gridFt); index * gridFt <= bounds.maxX; index += 1) {
-			const x = toScreen(index * gridFt, groundFt).x + offsetPx;
+			const x = toScreen(index * gridFt, groundFt).x;
 			context.strokeStyle = index % 4 === 0 ? "#2c636765" : "#2c636733";
 			context.beginPath();
 			context.moveTo(x, upperLeft.y);
@@ -12688,6 +12734,7 @@
 			context.lineTo(lowerRight.x, y);
 			context.stroke();
 		}
+		context.restore();
 		context.fillStyle = "#56754b";
 		context.fillRect(0, ground - 1, width, 2);
 		context.fillStyle = "#253f32";

@@ -11,6 +11,7 @@ const newtonsPerLbf = 4.4482216152605;
 const kilogramsPerSlug = 14.59390293720636;
 const newtonMetresPerLbfFoot = newtonsPerLbf * metresPerFoot;
 const fixedTimeStepS = 1 / rules.physics.stepsPerSecond;
+const groundHalfHeightM = 0.5;
 
 export const physicsUnits = {
   inchesToMetres: (inches: number) => inches * metresPerInch,
@@ -156,15 +157,16 @@ export class StructuralPhysics {
   private readonly ground: Body;
   private readonly bodies = new Map<string, Body>();
   private readonly connections = new Map<string, ConnectionRecord>();
+  private readonly groundAnchoredBodies = new Set<Body>();
   private readonly broken = new Map<string, BrokenConnection>();
   private readonly failureExposure = new ConnectionFailureExposure();
   private groundMotionEnabled = false;
+  private currentDriftConnectionId = '';
   maximumJointDriftIn = 0;
 
   constructor(gravityEnabled = true) {
     const gravityMPerS2 = rules.physics.gravityFtPerS2 * metresPerFoot;
     this.world = new World({ gravity: new Vec2(0, gravityEnabled ? -gravityMPerS2 : 0) });
-    const groundHalfHeightM = 0.5;
     this.ground = this.world.createBody({
       type: 'static',
       position: new Vec2(0, -groundHalfHeightM),
@@ -218,6 +220,7 @@ export class StructuralPhysics {
     }, support, seat, anchor));
     if (!joint) throw new Error(`Physics engine rejected connection ${id}.`);
     this.connections.set(id, { joint, supportId, seatId, seat, loadAxis, capacity: preset });
+    if (supportId === 'ground') this.groundAnchoredBodies.add(seat);
     return id;
   }
 
@@ -225,9 +228,17 @@ export class StructuralPhysics {
     assertFinite('ground velocity', velocityFtPerS);
     if (!this.groundMotionEnabled) {
       this.ground.setType('kinematic');
+      for (const body of this.groundAnchoredBodies) body.setType('kinematic');
       this.groundMotionEnabled = true;
     }
-    this.ground.setLinearVelocity(new Vec2(velocityFtPerS * metresPerFoot, 0));
+    const velocity = new Vec2(velocityFtPerS * metresPerFoot, 0);
+    this.ground.setLinearVelocity(velocity);
+    for (const body of this.groundAnchoredBodies) body.setLinearVelocity(velocity);
+  }
+
+  get groundSurfacePositionIn(): Point {
+    const position = this.ground.getPosition();
+    return [position.x / metresPerInch, (position.y + groundHalfHeightM) / metresPerInch];
   }
 
   applyForceLbf(id: string, forceLbf: Point, pointIn: Point) {
@@ -244,10 +255,20 @@ export class StructuralPhysics {
   step(groundVelocityFtPerS?: number) {
     if (groundVelocityFtPerS !== undefined) this.setGroundVelocityFtPerS(groundVelocityFtPerS);
     this.world.step(fixedTimeStepS, rules.physics.velocityIterations, rules.physics.positionIterations);
-    this.assertValidState();
     const reactions = this.connectionReactions();
-    const breaking = reactions.filter((reaction) => this.failureExposure.update(reaction.id, reaction.utilization));
+    const overloadedConnections = new Set(reactions
+      .filter(({ utilization, supportId }) => supportId !== 'ground'
+        && utilization >= rules.physics.connectionFailure.utilizationRatio)
+      .map(({ id }) => id));
+    const driftByConnection = new Map([...this.connections].map(([id, { joint }]) => [id, this.jointDriftIn(joint)]));
+    this.maximumJointDriftIn = Math.max(this.maximumJointDriftIn, ...driftByConnection.values());
+    const breaking = reactions.filter((reaction) => {
+      if (reaction.supportId === 'ground') return false;
+      const overloadedLongEnough = this.failureExposure.update(reaction.id, reaction.utilization);
+      return overloadedLongEnough || (driftByConnection.get(reaction.id) ?? 0) > rules.physics.maxJointDriftIn;
+    });
     for (const reaction of breaking) this.breakConnection(reaction);
+    this.assertValidState(reactions, overloadedConnections);
     return reactions;
   }
 
@@ -352,17 +373,27 @@ export class StructuralPhysics {
     return Math.abs(verticalSupportLbf);
   }
 
-  maximumDriftIn() {
+  maximumDriftIn(exemptDriftIds: ReadonlySet<string> = new Set()) {
     let maximum = 0;
-    for (const { joint } of this.connections.values()) {
-      const anchorA = joint.getAnchorA();
-      const anchorB = joint.getAnchorB();
-      const driftIn = Math.hypot(anchorA.x - anchorB.x, anchorA.y - anchorB.y) / metresPerInch;
-      assertFinite('joint drift', driftIn);
-      maximum = Math.max(maximum, driftIn);
+    let observedMaximum = 0;
+    for (const [id, { joint }] of this.connections) {
+      const driftIn = this.jointDriftIn(joint);
+      observedMaximum = Math.max(observedMaximum, driftIn);
+      if (!exemptDriftIds.has(id) && driftIn > maximum) {
+        maximum = driftIn;
+        this.currentDriftConnectionId = id;
+      }
     }
-    this.maximumJointDriftIn = Math.max(this.maximumJointDriftIn, maximum);
+    this.maximumJointDriftIn = Math.max(this.maximumJointDriftIn, observedMaximum);
     return maximum;
+  }
+
+  private jointDriftIn(joint: PhysicsJoint) {
+    const anchorA = joint.getAnchorA();
+    const anchorB = joint.getAnchorB();
+    const driftIn = Math.hypot(anchorA.x - anchorB.x, anchorA.y - anchorB.y) / metresPerInch;
+    assertFinite('joint drift', driftIn);
+    return driftIn;
   }
 
   private breakConnection(reaction: ConnectionReaction) {
@@ -391,17 +422,18 @@ export class StructuralPhysics {
     return body;
   }
 
-  private assertValidState() {
+  private assertValidState(reactions: ConnectionReaction[], exemptDriftIds: ReadonlySet<string>) {
     for (const id of this.bodies.keys()) this.bodyState(id);
-    for (const reaction of this.connectionReactions()) {
+    for (const reaction of reactions) {
       assertFinite(`${reaction.id} axial reaction`, reaction.axialLbf);
       assertFinite(`${reaction.id} shear reaction`, reaction.shearLbf);
       assertFinite(`${reaction.id} moment reaction`, reaction.momentLbfFt);
       assertFinite(`${reaction.id} utilization`, reaction.utilization);
     }
-    const driftIn = this.maximumDriftIn();
+    const driftIn = this.maximumDriftIn(exemptDriftIds);
     if (driftIn > rules.physics.maxJointDriftIn) {
-      throw new Error(`Physics joint drift exceeded ${rules.physics.maxJointDriftIn} in.`);
+      throw new Error(`Physics joint drift for ${this.currentDriftConnectionId} reached ${driftIn} in, `
+        + `exceeding ${rules.physics.maxJointDriftIn} in.`);
     }
   }
 }
