@@ -304,17 +304,13 @@ const refreshScene = mountScene(canvas, (ctx, viewport) => {
       const host = sceneHouse.members[finish.host];
       return [id, finishOutline(sceneHouse, finish).map((point) => transformToBody(physics, finish.host, host, point))];
     }));
-    let figure = sceneHouse.figure;
-    if (figure && sceneHouse.members[figure.floor]) {
-      figure = { ...figure, feetIn: transformToBody(physics, figure.floor, sceneHouse.members[figure.floor], figure.feetIn) };
-    }
     drawSimulation(ctx, project, sceneHouse, {
       memberPolygons,
       finishPolygons,
       utilizationByMember: physics.memberConnectionUtilization(),
       failedMemberIds: physics.failedMemberIds(),
       brokenConnectionPoints: physics.brokenConnections().map(({ pointIn }) => pointIn),
-      figure,
+      figure: physics.figurePose(),
     });
     resizeGroup.hidden = true;
     for (const button of resizeButtons) button.hidden = true;
@@ -661,7 +657,11 @@ startTest.addEventListener('click', () => {
       ];
       if (gravity.failureReasons.length) {
         runTitle.textContent = 'Self-weight failure';
-        runSummary.textContent = [...initialSummary, ...gravity.failureReasons].join(' ');
+        const outcome = physics.figureOutcome();
+        const figureSummary = outcome
+          ? `Figure survived: ${outcome.survived ? 'Yes' : 'No'}${outcome.deathReason ? ` (${outcome.deathReason})` : ''}.`
+          : '';
+        runSummary.textContent = [...initialSummary, ...gravity.failureReasons, figureSummary].filter(Boolean).join(' ');
         return;
       }
       const earthquakeSimulation = new EarthquakeSimulation(physics, selectedMagnitude);
@@ -681,6 +681,7 @@ startTest.addEventListener('click', () => {
         `Broken connections: ${result.brokenConnections.length}.`,
         `Failed structural members: ${result.failedMemberIds.length} of ${gravity.totalMemberCount} members.`,
         `Maximum connection utilization: ${number.format(result.maximumConnectionUtilization * 100)}%.`,
+        `Figure survived: ${result.figureOutcome?.survived ? 'Yes' : 'No'}${result.figureOutcome?.deathReason ? ` (${result.figureOutcome.deathReason})` : ''}.`,
         'The final structure remains visible for review.',
       ].join(' ');
     },

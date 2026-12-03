@@ -177,7 +177,7 @@ Repeat the run with different rendering rates. Physics outcomes and final scores
 
 ### What will be done
 
-- Give the grey stick figure a simple physical collision shape with a defined head/torso region and ordinary supporting foot contact.
+- Give the grey stick figure separate head, torso, arm, leg, and foot bodies connected by limited revolute joints, with ordinary supporting foot contact.
 - Record harmful impact and crushing events while the simulation runs. Keep survival separate from whether the house passes.
 - Evaluate the final house using the proposed rules below and show the specific reasons for a failed result.
 - Calculate the score from intact members, eligible finishes, construction cost, and selected magnitude. Preserve the original house cost after pieces break.
@@ -193,7 +193,7 @@ The house passes when all of these are true at the end of the run:
 - A floor still supports the figure, and an overhead structural shelter remains above its position with a load path to the foundation. A loose decorative roof does not satisfy this condition.
 - The primary supported structure has remained settled for the final 2 s, using a speed threshold of 0.1 ft/s and an angular-speed threshold of 5 deg/s.
 
-The figure survives when it has not received a fatal game impact or crushing event and has remained within the playable scene. Proposed initial game rules are a head/torso impact impulse of at least 20 lbf·s with closing speed of at least 3 ft/s, or sustained opposing crushing contacts for at least 0.5 s. Ordinary supporting floor contact does not count. These are gameplay thresholds to calibrate against the reference scenes.
+The articulated figure survives when it has not received a fatal game impact or crushing event and has remained within the playable scene. Proposed initial game rules are a head/torso impact impulse of at least 20 lbf·s with closing speed of at least 3 ft/s, or sustained opposing crushing contacts for at least 0.5 s. Ordinary supporting floor contact does not count. Report whether the figure survived and, if not, the cause. These are gameplay thresholds to calibrate against the reference scenes.
 
 Check geometric shelter coverage as well as connectivity: a beam can stay attached but rotate out of the protective position. A failed house can still leave the figure alive, and a standing house can fail to protect its occupant.
 
@@ -270,7 +270,7 @@ The material library contains the current validation cases, including the Stage 
 | Damage and animation | Utilization drives the legend and red stress tint. The stable foundation remains anchored at magnitude 9 (dimensionless), breakable structural joints fail, fragments collide, and the stable reference remains intact at magnitude 4 (dimensionless). | Stage E |
 | Repeatability | Repeating the same house, seed, and difficulty in the same browser/build produces the same break events and score. Rendering-rate changes and hidden-tab pauses do not change the outcome. | Stage E |
 | House result | Stable, connected shelter passes. Insufficient intact structure, lost shelter, or continuing structural motion fails with a specific explanation. Test immediately below, at, and above the percentage/speed boundaries. | Stage F |
-| Figure result | Protected reference figure survives; controlled impact/crushing fixtures trigger the configured boundaries; safe floor support does not. House and figure outcomes are independent. | Stage F |
+| Figure result | Verify independent limb movement, safe protected floor support, configured fatal impact/crushing boundaries, and a final report with survival or death and the cause. House and figure outcomes are independent. | Stage F |
 | Scoring | The examples produce 600 points, 540 points, and 480 points. Failed joints/fragments do not double-count members; finishes need eligible hosts; original cost persists after collapse. | Stage F |
 | Full game loop | The menu hides during simulation. The final structure, score, colored house result, figure outcome, and confetti appear. Edit and retry restore clean state. | Stage F, polished in Stage G |
 | Presentation and performance | Keyboard access, reduced motion, resizing, production preview, browser smoke tests, and the documented performance scene meet their stage criteria. | Stage G and Stage H |

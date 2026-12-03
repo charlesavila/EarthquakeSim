@@ -104,3 +104,10 @@
 - Asked: Keep the foundation fixed to the ground during shaking; move the translucent grid backing with the grid; move the forest background at half the ground displacement for parallax.
 - Changed: Made ground-anchor joints permanent and switch their foundations to kinematic bodies moving in lockstep with the ground. During shaking, joints exceeding 12 in of drift fail instead of stopping the simulation. Translated the grid backing and its lines together and added a repeating half-displacement parallax shift for the forest. Added focused physics and scene tests and updated Stage E validation guidance.
 - Worked: Stage A validation and all 37 unit tests passed; typecheck, production build, and standalone bundle generation passed. The magnitude 9 browser scenario passed. The full browser suite passed 11 of 12 cases; the remaining failure is the previously known, unrelated wall-move test where Start Test stays disabled after ArrowRight.
+
+## Request: Make the stick figure ragdoll
+
+- Entered by: Charles (from git config user.name).
+- Asked: Make the stick figure ragdoll so its limbs move independently and report whether it died.
+- Changed: Added separate head, torso, arm, leg, and foot physics bodies with revolute joints; rendered their live poses; tracked fatal head/torso impacts, sustained opposing crushing, and leaving the playable scene; and added survival status and cause to the final gravity-failure and earthquake reports. Included the figure's weight in physics and adjusted the weak wall-base shear preset so its reference remains testable through the earthquake. Added focused physics and browser assertions and updated Stage F guidance.
+- Worked: Stage A validation, all 39 unit tests, and the production typecheck/build passed. The ragdoll browser scenario and magnitude 9 report passed. The full browser suite passed 11 of 12 cases; its only failure is the previously known, unrelated wall-move case where Start Test remains disabled after ArrowRight.

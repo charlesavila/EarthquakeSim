@@ -878,7 +878,7 @@
 			},
 			"weak-wall-base": {
 				"axialLbf": 2100,
-				"shearLbf": 240,
+				"shearLbf": 1e3,
 				"momentLbfFt": 2200,
 				"frequencyHz": 4,
 				"dampingRatio": .65
@@ -1561,6 +1561,29 @@
 		line([x, y + h * .37], [x + w, y]);
 		context.stroke();
 	}
+	function drawRagdoll(context, project, pose) {
+		context.save();
+		context.strokeStyle = "#505957";
+		context.fillStyle = "#505957";
+		context.lineCap = "round";
+		context.lineJoin = "round";
+		for (const segment of pose.segments) {
+			const start = project(segment.startIn);
+			const end = project(segment.endIn);
+			const unit = project([segment.startIn[0] + 1, segment.startIn[1]]);
+			context.lineWidth = Math.max(1, Math.hypot(unit.x - start.x, unit.y - start.y) * segment.widthIn);
+			context.beginPath();
+			context.moveTo(start.x, start.y);
+			context.lineTo(end.x, end.y);
+			context.stroke();
+		}
+		const center = project(pose.head.centerIn);
+		const rim = project([pose.head.centerIn[0], pose.head.centerIn[1] + pose.head.radiusIn]);
+		context.beginPath();
+		context.arc(center.x, center.y, Math.hypot(rim.x - center.x, rim.y - center.y), 0, Math.PI * 2);
+		context.fill();
+		context.restore();
+	}
 	function marker(context, project, point, color, r, open = false) {
 		const { x, y } = project(point);
 		context.fillStyle = open ? "#fffbe9" : color;
@@ -1635,7 +1658,7 @@
 			const polygon = drawing.finishPolygons.get(id);
 			if (polygon) drawPart(context, project, polygon, parts[finish.part].color, finish.part === "glass-window");
 		}
-		if (drawing.figure) stickFigure(context, project, drawing.figure, "#505957");
+		if (drawing.figure) drawRagdoll(context, project, drawing.figure);
 		for (const point of drawing.brokenConnectionPoints) brokenMarker(context, project, point);
 		context.restore();
 	}
@@ -11904,6 +11927,29 @@
 		poundsForceToKilograms: (poundsForce) => poundsForce / rules_default.physics.gravityFtPerS2 * kilogramsPerSlug,
 		kilogramsToPoundsForce: (kilograms) => kilograms / kilogramsPerSlug * rules_default.physics.gravityFtPerS2
 	};
+	var FigureSurvivalMonitor = class {
+		deathReason = null;
+		crushingSteps = 0;
+		requiredCrushSteps = Math.ceil(rules_default.figure.fatalContinuousCrushS * rules_default.physics.stepsPerSecond);
+		recordImpact(impulseLbfS, closingSpeedFtPerS) {
+			assertFinite("figure impact impulse", impulseLbfS);
+			assertFinite("figure impact speed", closingSpeedFtPerS);
+			if (impulseLbfS >= rules_default.figure.fatalHeadTorsoImpulseLbfS && closingSpeedFtPerS >= rules_default.figure.minFatalClosingSpeedFtPerS) this.deathReason ??= "fatal head/torso impact";
+		}
+		updateCrushing(opposingContacts) {
+			this.crushingSteps = opposingContacts ? this.crushingSteps + 1 : 0;
+			if (this.crushingSteps >= this.requiredCrushSteps) this.deathReason ??= "sustained crushing contact";
+		}
+		markDead(reason) {
+			this.deathReason ??= reason;
+		}
+		result() {
+			return {
+				survived: this.deathReason === null,
+				deathReason: this.deathReason
+			};
+		}
+	};
 	function assertFinite(name, value) {
 		if (!Number.isFinite(value)) throw new Error(`Non-finite physics value for ${name}.`);
 	}
@@ -11982,6 +12028,10 @@
 		groundAnchoredBodies = /* @__PURE__ */ new Set();
 		broken = /* @__PURE__ */ new Map();
 		failureExposure = new ConnectionFailureExposure();
+		figureParts = /* @__PURE__ */ new Map();
+		figureClosingSpeedsFtPerS = /* @__PURE__ */ new Map();
+		figureContactNormals = [];
+		figureSurvival;
 		groundMotionEnabled = false;
 		currentDriftConnectionId = "";
 		maximumJointDriftIn = 0;
@@ -11993,6 +12043,8 @@
 				position: new Vec2(0, -.5)
 			});
 			this.ground.createFixture(new BoxShape(100, groundHalfHeightM), { friction: .8 });
+			this.world.on("pre-solve", (contact) => this.recordFigureApproach(contact));
+			this.world.on("post-solve", (contact, impulse) => this.recordFigureImpact(contact, impulse));
 		}
 		addBody(definition) {
 			const { id, originIn, verticesIn, weightLbf, loadAxis } = definition;
@@ -12051,6 +12103,87 @@
 			if (supportId === "ground") this.groundAnchoredBodies.add(seat);
 			return id;
 		}
+		addFigure(figure) {
+			if (this.figureParts.size) throw new Error("A figure is already part of this physics simulation.");
+			const [feetX, feetY] = figure.feetIn;
+			const point = (x, y) => [feetX + x, feetY + y];
+			const weightScale = rules_default.figure.weightLbf / 150;
+			this.figureSurvival = new FigureSurvivalMonitor();
+			const makeSegment = (name, start, end, widthIn, weightLbf, fatalZone = false) => {
+				const lengthIn = Math.hypot(end[0] - start[0], end[1] - start[1]);
+				if (lengthIn <= 0) throw new Error(`Figure segment ${name} must have positive length.`);
+				return {
+					body: this.createFigureBody(name, [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2], weightLbf * weightScale, {
+						lengthIn,
+						widthIn,
+						angle: Math.atan2(end[1] - start[1], end[0] - start[0])
+					}, fatalZone),
+					start,
+					end
+				};
+			};
+			const join = (first, second, anchorIn, lowerAngle, upperAngle) => {
+				const anchor = new Vec2(anchorIn[0] * metresPerInch, anchorIn[1] * metresPerInch);
+				if (!this.world.createJoint(new RevoluteJoint({
+					enableLimit: true,
+					lowerAngle,
+					upperAngle
+				}, first, second, anchor))) throw new Error("Physics engine rejected an articulated figure joint.");
+			};
+			const torso = makeSegment("torso", point(0, 34), point(0, 54), 10, 46, true);
+			const headCenter = point(0, rules_default.figure.heightIn - 6);
+			const head = this.createFigureBody("head", headCenter, 12 * weightScale, { radiusIn: 6 }, true);
+			join(torso.body, head, point(0, 54), -.8, .8);
+			for (const side of [-1, 1]) {
+				const shoulder = point(side * 5, 51);
+				const elbow = point(side * 14, 41);
+				const wrist = point(side * 19, 31);
+				const upperArm = makeSegment(`upper arm ${side}`, shoulder, elbow, 3.5, 8);
+				const forearm = makeSegment(`forearm ${side}`, elbow, wrist, 3, 6);
+				join(torso.body, upperArm.body, shoulder, -2.8, 2.8);
+				join(upperArm.body, forearm.body, elbow, -2.6, .15);
+				const hip = point(side * 1.5, 34);
+				const knee = point(side * 4, 16);
+				const ankle = point(side * 4, 2.5);
+				const toe = point(side * 12, .5);
+				const thigh = makeSegment(`thigh ${side}`, hip, knee, 4.5, 18);
+				const shin = makeSegment(`shin ${side}`, knee, ankle, 3.5, 10);
+				const foot = makeSegment(`foot ${side}`, ankle, toe, 3, 4);
+				join(torso.body, thigh.body, hip, -1.2, 1.2);
+				join(thigh.body, shin.body, knee, -.1, 2.3);
+				join(shin.body, foot.body, ankle, -.8, .8);
+			}
+		}
+		figurePose() {
+			if (!this.figureParts.size) return null;
+			let head;
+			const segments = [];
+			for (const record of this.figureParts.values()) {
+				const position = record.body.getPosition();
+				if (record.radiusIn !== void 0) head = {
+					centerIn: [position.x / metresPerInch, position.y / metresPerInch],
+					radiusIn: record.radiusIn
+				};
+				else if (record.lengthIn !== void 0 && record.widthIn !== void 0) {
+					const halfLengthM = record.lengthIn * metresPerInch / 2;
+					const start = record.body.getWorldPoint(new Vec2(-halfLengthM, 0));
+					const end = record.body.getWorldPoint(new Vec2(halfLengthM, 0));
+					segments.push({
+						startIn: [start.x / metresPerInch, start.y / metresPerInch],
+						endIn: [end.x / metresPerInch, end.y / metresPerInch],
+						widthIn: record.widthIn
+					});
+				}
+			}
+			if (!head) throw new Error("The articulated figure is missing its head.");
+			return {
+				head,
+				segments
+			};
+		}
+		figureOutcome() {
+			return this.figureSurvival?.result() ?? null;
+		}
 		setGroundVelocityFtPerS(velocityFtPerS) {
 			assertFinite("ground velocity", velocityFtPerS);
 			if (!this.groundMotionEnabled) {
@@ -12074,7 +12207,10 @@
 		}
 		step(groundVelocityFtPerS) {
 			if (groundVelocityFtPerS !== void 0) this.setGroundVelocityFtPerS(groundVelocityFtPerS);
+			this.figureClosingSpeedsFtPerS.clear();
+			this.figureContactNormals.length = 0;
 			this.world.step(fixedTimeStepS, rules_default.physics.velocityIterations, rules_default.physics.positionIterations);
+			this.updateFigureSurvival();
 			const reactions = this.connectionReactions();
 			const overloadedConnections = new Set(reactions.filter(({ utilization, supportId }) => supportId !== "ground" && utilization >= rules_default.physics.connectionFailure.utilizationRatio).map(({ id }) => id));
 			const driftByConnection = new Map([...this.connections].map(([id, { joint }]) => [id, this.jointDriftIn(joint)]));
@@ -12189,6 +12325,86 @@
 			assertFinite("joint drift", driftIn);
 			return driftIn;
 		}
+		createFigureBody(name, centerIn, weightLbf, shape, fatalZone) {
+			const body = this.world.createDynamicBody({
+				position: new Vec2(centerIn[0] * metresPerInch, centerIn[1] * metresPerInch),
+				angle: "angle" in shape ? shape.angle : 0
+			});
+			const areaIn2 = "radiusIn" in shape ? Math.PI * shape.radiusIn ** 2 : shape.lengthIn * shape.widthIn;
+			const densityKgPerM2 = physicsUnits.poundsForceToKilograms(weightLbf) / (areaIn2 * metresPerInch ** 2);
+			const fixtureShape = "radiusIn" in shape ? new CircleShape(shape.radiusIn * metresPerInch) : new BoxShape(shape.lengthIn * metresPerInch / 2, shape.widthIn * metresPerInch / 2);
+			body.createFixture(fixtureShape, {
+				density: densityKgPerM2,
+				friction: .7,
+				restitution: .05
+			});
+			body.setUserData(`figure:${name}`);
+			this.figureParts.set(body, {
+				name,
+				body,
+				fatalZone,
+				..."radiusIn" in shape ? { radiusIn: shape.radiusIn } : {
+					lengthIn: shape.lengthIn,
+					widthIn: shape.widthIn
+				}
+			});
+			return body;
+		}
+		figureContact(contact) {
+			const fixtureA = contact.getFixtureA();
+			const fixtureB = contact.getFixtureB();
+			const bodyA = fixtureA.getBody();
+			const bodyB = fixtureB.getBody();
+			const figureA = this.figureParts.get(bodyA);
+			const figureB = this.figureParts.get(bodyB);
+			if (figureA?.fatalZone && !figureB) {
+				const manifold = contact.getWorldManifold(null);
+				if (manifold?.points.length) return {
+					figureIsA: true,
+					normal: [manifold.normal.x, manifold.normal.y],
+					point: manifold.points[0]
+				};
+			} else if (figureB?.fatalZone && !figureA) {
+				const manifold = contact.getWorldManifold(null);
+				if (manifold?.points.length) return {
+					figureIsA: false,
+					normal: [manifold.normal.x, manifold.normal.y],
+					point: manifold.points[0]
+				};
+			}
+		}
+		recordFigureApproach(contact) {
+			const info = this.figureContact(contact);
+			if (!info) return;
+			const bodyA = contact.getFixtureA().getBody();
+			const bodyB = contact.getFixtureB().getBody();
+			const velocityA = bodyA.getLinearVelocityFromWorldPoint(info.point);
+			const velocityB = bodyB.getLinearVelocityFromWorldPoint(info.point);
+			const relativeVelocity = {
+				x: velocityB.x - velocityA.x,
+				y: velocityB.y - velocityA.y
+			};
+			const closingSpeedFtPerS = Math.max(0, -(relativeVelocity.x * info.normal[0] + relativeVelocity.y * info.normal[1]) / metresPerFoot);
+			this.figureClosingSpeedsFtPerS.set(contact, closingSpeedFtPerS);
+		}
+		recordFigureImpact(contact, impulse) {
+			const info = this.figureContact(contact);
+			if (!info || !this.figureSurvival) return;
+			const impulseLbfS = impulse.normalImpulses.reduce((sum, value) => sum + value, 0) / newtonsPerLbf;
+			this.figureSurvival.recordImpact(impulseLbfS, this.figureClosingSpeedsFtPerS.get(contact) ?? 0);
+			const [normalX, normalY] = info.normal;
+			this.figureContactNormals.push(info.figureIsA ? [normalX, normalY] : [-normalX, -normalY]);
+		}
+		updateFigureSurvival() {
+			if (!this.figureSurvival) return;
+			const opposingContacts = this.figureContactNormals.some((first, index, normals) => normals.slice(index + 1).some((second) => first[0] * second[0] + first[1] * second[1] <= -.5));
+			this.figureSurvival.updateCrushing(opposingContacts);
+			const bounds = rules_default.editor.playableBoundsFt;
+			const pose = this.figurePose();
+			if (!pose) return;
+			const outsideBounds = ([xIn, yIn], radiusIn) => xIn / 12 - radiusIn / 12 < bounds.minX || xIn / 12 + radiusIn / 12 > bounds.maxX || yIn / 12 - radiusIn / 12 < bounds.minY || yIn / 12 + radiusIn / 12 > bounds.maxY;
+			if (outsideBounds(pose.head.centerIn, pose.head.radiusIn) || pose.segments.some(({ startIn, endIn, widthIn }) => outsideBounds(startIn, widthIn / 2) || outsideBounds(endIn, widthIn / 2))) this.figureSurvival.markDead("left the playable area");
+		}
 		breakConnection(reaction) {
 			const connection = this.connections.get(reaction.id);
 			if (!connection) return;
@@ -12254,6 +12470,7 @@
 				loadAxis: loadAxisFor(seat.part)
 			});
 		});
+		if (house.figure) simulation.addFigure(house.figure);
 		return simulation;
 	}
 	function settlePhysicsUnderGravity(simulation) {
@@ -12414,7 +12631,8 @@
 				maximumJointDriftIn: this.physics.maximumJointDriftIn,
 				maximumConnectionUtilization: this.maximumConnectionUtilization,
 				brokenConnections: this.physics.brokenConnections(),
-				failedMemberIds: [...this.physics.failedMemberIds()]
+				failedMemberIds: [...this.physics.failedMemberIds()],
+				figureOutcome: this.physics.figureOutcome()
 			};
 		}
 	};
@@ -13064,23 +13282,16 @@
 		const sceneHouse = simulationHouse;
 		const physics = activePhysics;
 		if (phase !== "editing" && sceneHouse && physics) {
-			const memberPolygons = new Map(Object.entries(sceneHouse.members).map(([id, member]) => [id, memberVerticesIn(member).map((point) => physics.worldPointIn(id, point))]));
-			const finishPolygons = new Map(Object.entries(sceneHouse.finishes).map(([id, finish]) => {
-				const host = sceneHouse.members[finish.host];
-				return [id, finishOutline(sceneHouse, finish).map((point) => transformToBody(physics, finish.host, host, point))];
-			}));
-			let figure = sceneHouse.figure;
-			if (figure && sceneHouse.members[figure.floor]) figure = {
-				...figure,
-				feetIn: transformToBody(physics, figure.floor, sceneHouse.members[figure.floor], figure.feetIn)
-			};
 			drawSimulation(ctx, project, sceneHouse, {
-				memberPolygons,
-				finishPolygons,
+				memberPolygons: new Map(Object.entries(sceneHouse.members).map(([id, member]) => [id, memberVerticesIn(member).map((point) => physics.worldPointIn(id, point))])),
+				finishPolygons: new Map(Object.entries(sceneHouse.finishes).map(([id, finish]) => {
+					const host = sceneHouse.members[finish.host];
+					return [id, finishOutline(sceneHouse, finish).map((point) => transformToBody(physics, finish.host, host, point))];
+				})),
 				utilizationByMember: physics.memberConnectionUtilization(),
 				failedMemberIds: physics.failedMemberIds(),
 				brokenConnectionPoints: physics.brokenConnections().map(({ pointIn }) => pointIn),
-				figure
+				figure: physics.figurePose()
 			});
 			resizeGroup.hidden = true;
 			for (const button of resizeButtons) button.hidden = true;
@@ -13424,7 +13635,13 @@
 				];
 				if (gravity.failureReasons.length) {
 					runTitle.textContent = "Self-weight failure";
-					runSummary.textContent = [...initialSummary, ...gravity.failureReasons].join(" ");
+					const outcome = physics.figureOutcome();
+					const figureSummary = outcome ? `Figure survived: ${outcome.survived ? "Yes" : "No"}${outcome.deathReason ? ` (${outcome.deathReason})` : ""}.` : "";
+					runSummary.textContent = [
+						...initialSummary,
+						...gravity.failureReasons,
+						figureSummary
+					].filter(Boolean).join(" ");
 					return;
 				}
 				const earthquakeSimulation = new EarthquakeSimulation(physics, selectedMagnitude);
@@ -13444,6 +13661,7 @@
 					`Broken connections: ${result.brokenConnections.length}.`,
 					`Failed structural members: ${result.failedMemberIds.length} of ${gravity.totalMemberCount} members.`,
 					`Maximum connection utilization: ${number.format(result.maximumConnectionUtilization * 100)}%.`,
+					`Figure survived: ${result.figureOutcome?.survived ? "Yes" : "No"}${result.figureOutcome?.deathReason ? ` (${result.figureOutcome.deathReason})` : ""}.`,
 					"The final structure remains visible for review."
 				].join(" ");
 			}

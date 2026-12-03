@@ -1,8 +1,8 @@
-import { BoxShape, PolygonShape, Vec2, WeldJoint, World } from 'planck';
-import type { Body, Joint as PhysicsJoint } from 'planck';
+import { BoxShape, CircleShape, PolygonShape, RevoluteJoint, Vec2, WeldJoint, World } from 'planck';
+import type { Body, Contact, ContactImpulse, Joint as PhysicsJoint } from 'planck';
 import rules from '../game-data/rules.json';
 import { connectionPreset, connectionPresets, partWeightLbf, parts } from './catalog';
-import type { House, Member, Point } from './house';
+import type { Figure, House, Member, Point } from './house';
 import { jointPoint, memberGeometry } from './house';
 
 const metresPerFoot = 0.3048;
@@ -74,6 +74,58 @@ export type BrokenConnection = {
   pointIn: Point;
   utilization: number;
 };
+
+export type FigurePose = {
+  head: { centerIn: Point; radiusIn: number };
+  segments: Array<{ startIn: Point; endIn: Point; widthIn: number }>;
+};
+
+export type FigureOutcome = { survived: boolean; deathReason: string | null };
+
+type FigureBodyRecord = {
+  name: string;
+  body: Body;
+  fatalZone: boolean;
+  radiusIn?: number;
+  lengthIn?: number;
+  widthIn?: number;
+};
+
+type FigureContact = {
+  figureIsA: boolean;
+  normal: Point;
+  point: { x: number; y: number };
+};
+
+export class FigureSurvivalMonitor {
+  private deathReason: string | null = null;
+  private crushingSteps = 0;
+  private readonly requiredCrushSteps = Math.ceil(
+    rules.figure.fatalContinuousCrushS * rules.physics.stepsPerSecond,
+  );
+
+  recordImpact(impulseLbfS: number, closingSpeedFtPerS: number) {
+    assertFinite('figure impact impulse', impulseLbfS);
+    assertFinite('figure impact speed', closingSpeedFtPerS);
+    if (impulseLbfS >= rules.figure.fatalHeadTorsoImpulseLbfS
+      && closingSpeedFtPerS >= rules.figure.minFatalClosingSpeedFtPerS) {
+      this.deathReason ??= 'fatal head/torso impact';
+    }
+  }
+
+  updateCrushing(opposingContacts: boolean) {
+    this.crushingSteps = opposingContacts ? this.crushingSteps + 1 : 0;
+    if (this.crushingSteps >= this.requiredCrushSteps) this.deathReason ??= 'sustained crushing contact';
+  }
+
+  markDead(reason: string) {
+    this.deathReason ??= reason;
+  }
+
+  result(): FigureOutcome {
+    return { survived: this.deathReason === null, deathReason: this.deathReason };
+  }
+}
 
 function assertFinite(name: string, value: number) {
   if (!Number.isFinite(value)) throw new Error(`Non-finite physics value for ${name}.`);
@@ -160,6 +212,10 @@ export class StructuralPhysics {
   private readonly groundAnchoredBodies = new Set<Body>();
   private readonly broken = new Map<string, BrokenConnection>();
   private readonly failureExposure = new ConnectionFailureExposure();
+  private readonly figureParts = new Map<Body, FigureBodyRecord>();
+  private readonly figureClosingSpeedsFtPerS = new Map<Contact, number>();
+  private readonly figureContactNormals: Point[] = [];
+  private figureSurvival?: FigureSurvivalMonitor;
   private groundMotionEnabled = false;
   private currentDriftConnectionId = '';
   maximumJointDriftIn = 0;
@@ -172,6 +228,8 @@ export class StructuralPhysics {
       position: new Vec2(0, -groundHalfHeightM),
     });
     this.ground.createFixture(new BoxShape(100, groundHalfHeightM), { friction: 0.8 });
+    this.world.on('pre-solve', (contact) => this.recordFigureApproach(contact));
+    this.world.on('post-solve', (contact, impulse) => this.recordFigureImpact(contact, impulse));
   }
 
   addBody(definition: BodyDefinition) {
@@ -224,6 +282,87 @@ export class StructuralPhysics {
     return id;
   }
 
+  addFigure(figure: Figure) {
+    if (this.figureParts.size) throw new Error('A figure is already part of this physics simulation.');
+    const [feetX, feetY] = figure.feetIn;
+    const point = (x: number, y: number): Point => [feetX + x, feetY + y];
+    const weightScale = rules.figure.weightLbf / 150;
+    this.figureSurvival = new FigureSurvivalMonitor();
+    const makeSegment = (name: string, start: Point, end: Point, widthIn: number, weightLbf: number, fatalZone = false) => {
+      const lengthIn = Math.hypot(end[0] - start[0], end[1] - start[1]);
+      if (lengthIn <= 0) throw new Error(`Figure segment ${name} must have positive length.`);
+      const body = this.createFigureBody(name, [
+        (start[0] + end[0]) / 2,
+        (start[1] + end[1]) / 2,
+      ], weightLbf * weightScale,
+      { lengthIn, widthIn, angle: Math.atan2(end[1] - start[1], end[0] - start[0]) }, fatalZone);
+      return { body, start, end };
+    };
+    const join = (first: Body, second: Body, anchorIn: Point, lowerAngle: number, upperAngle: number) => {
+      const anchor = new Vec2(anchorIn[0] * metresPerInch, anchorIn[1] * metresPerInch);
+      const joint = this.world.createJoint(new RevoluteJoint({
+        enableLimit: true,
+        lowerAngle,
+        upperAngle,
+      }, first, second, anchor));
+      if (!joint) throw new Error('Physics engine rejected an articulated figure joint.');
+    };
+
+    const torso = makeSegment('torso', point(0, 34), point(0, 54), 10, 46, true);
+    const headCenter = point(0, rules.figure.heightIn - 6);
+    const headRadiusIn = 6;
+    const head = this.createFigureBody('head', headCenter, 12 * weightScale, { radiusIn: headRadiusIn }, true);
+    join(torso.body, head, point(0, 54), -0.8, 0.8);
+
+    for (const side of [-1, 1]) {
+      const shoulder = point(side * 5, 51);
+      const elbow = point(side * 14, 41);
+      const wrist = point(side * 19, 31);
+      const upperArm = makeSegment(`upper arm ${side}`, shoulder, elbow, 3.5, 8);
+      const forearm = makeSegment(`forearm ${side}`, elbow, wrist, 3, 6);
+      join(torso.body, upperArm.body, shoulder, -2.8, 2.8);
+      join(upperArm.body, forearm.body, elbow, -2.6, 0.15);
+
+      const hip = point(side * 1.5, 34);
+      const knee = point(side * 4, 16);
+      const ankle = point(side * 4, 2.5);
+      const toe = point(side * 12, 0.5);
+      const thigh = makeSegment(`thigh ${side}`, hip, knee, 4.5, 18);
+      const shin = makeSegment(`shin ${side}`, knee, ankle, 3.5, 10);
+      const foot = makeSegment(`foot ${side}`, ankle, toe, 3, 4);
+      join(torso.body, thigh.body, hip, -1.2, 1.2);
+      join(thigh.body, shin.body, knee, -0.1, 2.3);
+      join(shin.body, foot.body, ankle, -0.8, 0.8);
+    }
+  }
+
+  figurePose(): FigurePose | null {
+    if (!this.figureParts.size) return null;
+    let head: FigurePose['head'] | undefined;
+    const segments: FigurePose['segments'] = [];
+    for (const record of this.figureParts.values()) {
+      const position = record.body.getPosition();
+      if (record.radiusIn !== undefined) {
+        head = { centerIn: [position.x / metresPerInch, position.y / metresPerInch], radiusIn: record.radiusIn };
+      } else if (record.lengthIn !== undefined && record.widthIn !== undefined) {
+        const halfLengthM = record.lengthIn * metresPerInch / 2;
+        const start = record.body.getWorldPoint(new Vec2(-halfLengthM, 0));
+        const end = record.body.getWorldPoint(new Vec2(halfLengthM, 0));
+        segments.push({
+          startIn: [start.x / metresPerInch, start.y / metresPerInch],
+          endIn: [end.x / metresPerInch, end.y / metresPerInch],
+          widthIn: record.widthIn,
+        });
+      }
+    }
+    if (!head) throw new Error('The articulated figure is missing its head.');
+    return { head, segments };
+  }
+
+  figureOutcome(): FigureOutcome | null {
+    return this.figureSurvival?.result() ?? null;
+  }
+
   setGroundVelocityFtPerS(velocityFtPerS: number) {
     assertFinite('ground velocity', velocityFtPerS);
     if (!this.groundMotionEnabled) {
@@ -254,7 +393,10 @@ export class StructuralPhysics {
 
   step(groundVelocityFtPerS?: number) {
     if (groundVelocityFtPerS !== undefined) this.setGroundVelocityFtPerS(groundVelocityFtPerS);
+    this.figureClosingSpeedsFtPerS.clear();
+    this.figureContactNormals.length = 0;
     this.world.step(fixedTimeStepS, rules.physics.velocityIterations, rules.physics.positionIterations);
+    this.updateFigureSurvival();
     const reactions = this.connectionReactions();
     const overloadedConnections = new Set(reactions
       .filter(({ utilization, supportId }) => supportId !== 'ground'
@@ -396,6 +538,102 @@ export class StructuralPhysics {
     return driftIn;
   }
 
+  private createFigureBody(name: string, centerIn: Point, weightLbf: number,
+    shape: { radiusIn: number } | { lengthIn: number; widthIn: number; angle: number }, fatalZone: boolean) {
+    const body = this.world.createDynamicBody({
+      position: new Vec2(centerIn[0] * metresPerInch, centerIn[1] * metresPerInch),
+      angle: 'angle' in shape ? shape.angle : 0,
+    });
+    const areaIn2 = 'radiusIn' in shape
+      ? Math.PI * shape.radiusIn ** 2
+      : shape.lengthIn * shape.widthIn;
+    const densityKgPerM2 = physicsUnits.poundsForceToKilograms(weightLbf) / (areaIn2 * metresPerInch ** 2);
+    const fixtureShape = 'radiusIn' in shape
+      ? new CircleShape(shape.radiusIn * metresPerInch)
+      : new BoxShape(shape.lengthIn * metresPerInch / 2, shape.widthIn * metresPerInch / 2);
+    body.createFixture(fixtureShape, { density: densityKgPerM2, friction: 0.7, restitution: 0.05 });
+    body.setUserData(`figure:${name}`);
+    this.figureParts.set(body, {
+      name,
+      body,
+      fatalZone,
+      ...('radiusIn' in shape ? { radiusIn: shape.radiusIn } : { lengthIn: shape.lengthIn, widthIn: shape.widthIn }),
+    });
+    return body;
+  }
+
+  private figureContact(contact: Contact): FigureContact | undefined {
+    const fixtureA = contact.getFixtureA();
+    const fixtureB = contact.getFixtureB();
+    const bodyA = fixtureA.getBody();
+    const bodyB = fixtureB.getBody();
+    const figureA = this.figureParts.get(bodyA);
+    const figureB = this.figureParts.get(bodyB);
+    if (figureA?.fatalZone && !figureB) {
+      const manifold = contact.getWorldManifold(null);
+      if (manifold?.points.length) return {
+        figureIsA: true,
+        normal: [manifold.normal.x, manifold.normal.y],
+        point: manifold.points[0],
+      };
+    } else if (figureB?.fatalZone && !figureA) {
+      const manifold = contact.getWorldManifold(null);
+      if (manifold?.points.length) return {
+        figureIsA: false,
+        normal: [manifold.normal.x, manifold.normal.y],
+        point: manifold.points[0],
+      };
+    }
+    return undefined;
+  }
+
+  private recordFigureApproach(contact: Contact) {
+    const info = this.figureContact(contact);
+    if (!info) return;
+    const bodyA = contact.getFixtureA().getBody();
+    const bodyB = contact.getFixtureB().getBody();
+    const velocityA = bodyA.getLinearVelocityFromWorldPoint(info.point);
+    const velocityB = bodyB.getLinearVelocityFromWorldPoint(info.point);
+    const relativeVelocity = {
+      x: velocityB.x - velocityA.x,
+      y: velocityB.y - velocityA.y,
+    };
+    const closingSpeedFtPerS = Math.max(0,
+      -(relativeVelocity.x * info.normal[0] + relativeVelocity.y * info.normal[1]) / metresPerFoot);
+    this.figureClosingSpeedsFtPerS.set(contact, closingSpeedFtPerS);
+  }
+
+  private recordFigureImpact(contact: Contact, impulse: ContactImpulse) {
+    const info = this.figureContact(contact);
+    if (!info || !this.figureSurvival) return;
+    const impulseNs = impulse.normalImpulses.reduce((sum, value) => sum + value, 0);
+    const impulseLbfS = impulseNs / newtonsPerLbf;
+    this.figureSurvival.recordImpact(impulseLbfS, this.figureClosingSpeedsFtPerS.get(contact) ?? 0);
+    const [normalX, normalY] = info.normal;
+    this.figureContactNormals.push(info.figureIsA ? [normalX, normalY] : [-normalX, -normalY]);
+  }
+
+  private updateFigureSurvival() {
+    if (!this.figureSurvival) return;
+    const opposingContacts = this.figureContactNormals.some((first, index, normals) =>
+      normals.slice(index + 1).some((second) => first[0] * second[0] + first[1] * second[1] <= -0.5));
+    this.figureSurvival.updateCrushing(opposingContacts);
+    const bounds = rules.editor.playableBoundsFt;
+    const pose = this.figurePose();
+    if (!pose) return;
+    const outsideBounds = ([xIn, yIn]: Point, radiusIn: number) => (
+      xIn / 12 - radiusIn / 12 < bounds.minX
+      || xIn / 12 + radiusIn / 12 > bounds.maxX
+      || yIn / 12 - radiusIn / 12 < bounds.minY
+      || yIn / 12 + radiusIn / 12 > bounds.maxY
+    );
+    if (outsideBounds(pose.head.centerIn, pose.head.radiusIn)
+      || pose.segments.some(({ startIn, endIn, widthIn }) =>
+        outsideBounds(startIn, widthIn / 2) || outsideBounds(endIn, widthIn / 2))) {
+      this.figureSurvival.markDead('left the playable area');
+    }
+  }
+
   private breakConnection(reaction: ConnectionReaction) {
     const connection = this.connections.get(reaction.id);
     if (!connection) return;
@@ -473,6 +711,7 @@ export function createHousePhysics(house: House, gravityEnabled = true) {
       loadAxis: loadAxisFor(seat.part),
     });
   });
+  if (house.figure) simulation.addFigure(house.figure);
   return simulation;
 }
 

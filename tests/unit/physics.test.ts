@@ -1,13 +1,52 @@
 import { describe, expect, it } from 'vitest';
 import references from '../../game-data/reference-designs.json';
 import type { House } from '../../src/house';
-import { ConnectionFailureExposure, connectionUtilization, physicsUnits, settleHouseUnderGravity, StructuralPhysics } from '../../src/physics';
+import { ConnectionFailureExposure, connectionUtilization, createHousePhysics, FigureSurvivalMonitor, physicsUnits,
+  settleHouseUnderGravity, settlePhysicsUnderGravity, StructuralPhysics } from '../../src/physics';
 
 function fixture(name: keyof typeof references.designs) {
   return structuredClone(references.designs[name]) as unknown as House;
 }
 
 describe('structural physics', () => {
+  it('simulates separately jointed figure limbs and keeps ordinary floor support safe', () => {
+    const simulation = createHousePhysics(fixture('stable-anchored'));
+    const initialPose = simulation.figurePose();
+    expect(initialPose?.segments).toHaveLength(11);
+    settlePhysicsUnderGravity(simulation);
+    expect(simulation.figureOutcome()).toEqual({ survived: true, deathReason: null });
+    const settledPose = simulation.figurePose();
+    for (let step = 0; step < 30; step += 1) simulation.step(10);
+    const shakenPose = simulation.figurePose();
+    expect(shakenPose?.segments).toHaveLength(11);
+    expect(shakenPose?.segments).not.toEqual(settledPose?.segments);
+    if (!settledPose || !shakenPose) throw new Error('Physics simulation did not return a figure pose.');
+    const angularChange = Math.max(...shakenPose.segments.map((segment, index) => {
+      const before = settledPose.segments[index];
+      if (!before) return 0;
+      const angle = Math.atan2(segment.endIn[1] - segment.startIn[1], segment.endIn[0] - segment.startIn[0]);
+      const previousAngle = Math.atan2(before.endIn[1] - before.startIn[1], before.endIn[0] - before.startIn[0]);
+      return Math.abs(Math.atan2(Math.sin(angle - previousAngle), Math.cos(angle - previousAngle)));
+    }));
+    expect(angularChange).toBeGreaterThan(0.01);
+  });
+
+  it('applies the configured fatal impact and sustained crush thresholds', () => {
+    const impact = new FigureSurvivalMonitor();
+    impact.recordImpact(19.99, 3);
+    impact.recordImpact(20, 2.99);
+    expect(impact.result()).toEqual({ survived: true, deathReason: null });
+    impact.recordImpact(20, 3);
+    expect(impact.result()).toEqual({ survived: false, deathReason: 'fatal head/torso impact' });
+
+    const crush = new FigureSurvivalMonitor();
+    for (let step = 0; step < 59; step += 1) crush.updateCrushing(true);
+    expect(crush.result().survived).toBe(true);
+    crush.updateCrushing(false);
+    for (let step = 0; step < 60; step += 1) crush.updateCrushing(true);
+    expect(crush.result()).toEqual({ survived: false, deathReason: 'sustained crushing contact' });
+  });
+
   it('round-trips customary lengths, forces, moments, and weight-based mass at the conversion boundary', () => {
     expect(physicsUnits.metresToInches(physicsUnits.inchesToMetres(120))).toBeCloseTo(120, 10);
     expect(physicsUnits.newtonsToPoundsForce(physicsUnits.poundsForceToNewtons(100))).toBeCloseTo(100, 10);
@@ -171,12 +210,12 @@ describe('structural physics', () => {
   it('settles the stable reference under gravity and detects the unsupported reference', () => {
     const stable = settleHouseUnderGravity(fixture('stable-anchored'));
     expect(stable.failureReasons).toEqual([]);
-    expect(stable.groundSupportReactionLbf).toBeCloseTo(16807.17, 0);
+    expect(stable.groundSupportReactionLbf).toBeCloseTo(16955.48, 0);
     expect(stable.maximumJointDriftIn).toBeLessThan(12);
     expect(stable.finalMaximumSpeedFtPerS).toBeLessThan(0.1);
     expect(stable.finalMaximumAngularSpeedDegPerS).toBeLessThan(5);
     const decorated = settleHouseUnderGravity(fixture('decorated'));
-    expect(decorated.groundSupportReactionLbf).toBeCloseTo(17210.61, 0);
+    expect(decorated.groundSupportReactionLbf).toBeCloseTo(17361.73, 0);
 
     const unsupported = settleHouseUnderGravity(fixture('unsupported'));
     expect(unsupported.unanchoredMemberIds.length).toBeGreaterThan(0);

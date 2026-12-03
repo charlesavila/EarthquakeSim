@@ -254,6 +254,7 @@ test('shows broken weak connections after the magnitude 9 run', async ({ page })
   await expect(page.getByRole('heading', { name: 'Earthquake test complete' })).toBeVisible();
   await expect(page.locator('#run-summary')).toContainText(/Broken connections: [1-9]\d*\./);
   await expect(page.locator('#run-summary')).toContainText(/Failed structural members: [1-9]\d* of 6 members\./);
+  await expect(page.locator('#run-summary')).toContainText(/Figure survived: (Yes|No)/);
   await expect(page.locator('#stress-legend')).toBeVisible();
 });
 

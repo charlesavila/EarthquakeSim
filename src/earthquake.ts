@@ -1,6 +1,6 @@
 import rules from '../game-data/rules.json';
 import { StructuralPhysics } from './physics';
-import type { BrokenConnection } from './physics';
+import type { BrokenConnection, FigureOutcome } from './physics';
 
 const dt = 1 / rules.physics.stepsPerSecond;
 const earthquake = rules.earthquake;
@@ -106,6 +106,7 @@ export type EarthquakeResult = {
   maximumConnectionUtilization: number;
   brokenConnections: BrokenConnection[];
   failedMemberIds: string[];
+  figureOutcome: FigureOutcome | null;
 };
 
 export class EarthquakeSimulation {
@@ -176,6 +177,7 @@ export class EarthquakeSimulation {
       maximumConnectionUtilization: this.maximumConnectionUtilization,
       brokenConnections: this.physics.brokenConnections(),
       failedMemberIds: [...this.physics.failedMemberIds()],
+      figureOutcome: this.physics.figureOutcome(),
     };
   }
 }

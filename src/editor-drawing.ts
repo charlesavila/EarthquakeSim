@@ -2,6 +2,7 @@ import rules from '../game-data/rules.json';
 import { parts } from './catalog';
 import { bearingSnapPoints, FIGURE_ID, finishOutline, jointPoint, outline, sockets } from './house';
 import type { Figure, House, Point } from './house';
+import type { FigurePose } from './physics';
 
 type Project = (point: Point) => { x: number; y: number };
 export type Ghost = { polygon?: Point[]; figure?: Figure; joints?: Point[]; color?: string; invalid?: boolean };
@@ -89,6 +90,30 @@ function stickFigure(context: CanvasRenderingContext2D, project: Project, figure
   context.stroke();
 }
 
+function drawRagdoll(context: CanvasRenderingContext2D, project: Project, pose: FigurePose) {
+  context.save();
+  context.strokeStyle = '#505957';
+  context.fillStyle = '#505957';
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  for (const segment of pose.segments) {
+    const start = project(segment.startIn);
+    const end = project(segment.endIn);
+    const unit = project([segment.startIn[0] + 1, segment.startIn[1]]);
+    context.lineWidth = Math.max(1, Math.hypot(unit.x - start.x, unit.y - start.y) * segment.widthIn);
+    context.beginPath();
+    context.moveTo(start.x, start.y);
+    context.lineTo(end.x, end.y);
+    context.stroke();
+  }
+  const center = project(pose.head.centerIn);
+  const rim = project([pose.head.centerIn[0], pose.head.centerIn[1] + pose.head.radiusIn]);
+  context.beginPath();
+  context.arc(center.x, center.y, Math.hypot(rim.x - center.x, rim.y - center.y), 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
 function marker(context: CanvasRenderingContext2D, project: Project, point: Point, color: string, r: number, open = false) {
   const { x, y } = project(point);
   context.fillStyle = open ? '#fffbe9' : color;
@@ -168,7 +193,7 @@ export type SimulationDrawing = {
   utilizationByMember: ReadonlyMap<string, number>;
   failedMemberIds: ReadonlySet<string>;
   brokenConnectionPoints: Point[];
-  figure: Figure | null;
+  figure: FigurePose | null;
 };
 
 export function drawSimulation(context: CanvasRenderingContext2D, project: Project, house: House, drawing: SimulationDrawing) {
@@ -184,7 +209,7 @@ export function drawSimulation(context: CanvasRenderingContext2D, project: Proje
     const polygon = drawing.finishPolygons.get(id);
     if (polygon) drawPart(context, project, polygon, parts[finish.part].color, finish.part === 'glass-window');
   }
-  if (drawing.figure) stickFigure(context, project, drawing.figure, '#505957');
+  if (drawing.figure) drawRagdoll(context, project, drawing.figure);
   for (const point of drawing.brokenConnectionPoints) brokenMarker(context, project, point);
   context.restore();
 }
