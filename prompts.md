@@ -118,3 +118,10 @@
 - Asked: Build Stage F from the project plan.
 - Changed: Added final house pass/fail evaluation for anchored structure, figure support, overhead shelter, and motion in the final settling window. Added the documented score calculation and detailed results, outcome styling and confetti, and Test Again from the unchanged editable design. Added focused unit and browser coverage, updated the Stage F walkthrough and validation cases, and regenerated the standalone editor bundle.
 - Worked: All 43 unit tests, typecheck, production and standalone builds, Stage A validation, and the Stage F browser scenario passed, including the 125-point stable-house result and deterministic retry. The full browser suite passed 12 of 13 cases; its only failure is the previously known wall-move case where Start Test remains disabled after ArrowRight.
+
+## Request to build Stage G
+
+- Entered by: Charles (from git config user.name).
+- Asked: Build Stage G from the project plan.
+- Changed: Added a skip link and keyboard shortcut guidance, run/status live regions, immediate Start Test/Test Again overlap guards, reduced-motion confetti handling, narrow-window and long-label layout refinements, and wall keyboard nudging that reconnects to foundation and floor bearing surfaces. Added a focused Stage G narrow/reduced-motion browser case and recorded the implementation status in plan.md.
+- Worked: The Stage A material-library validation passed, all 43 unit tests passed, typecheck and production/standalone builds passed, and the complete Playwright suite passed 14 of 14 browser tests.

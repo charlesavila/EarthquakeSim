@@ -9,6 +9,7 @@
     <title>Super epic mega ultra house construction natural disaster survival game</title>
   </head>
   <body>
+    <a class="skip-link" href="#workspace">Skip to the construction workspace</a>
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand">
@@ -65,6 +66,7 @@
 
         <details class="editor-help">
           <summary>Construction help</summary>
+          <p><strong>Keyboard:</strong> Tab to a control, use Enter or Space to activate it, and use Arrow keys to move the selected part. Delete removes it and Escape cancels a move or draft. R rotates a wall.</p>
           <p>Start at the ground line with a foundation. Snap walls to the circles along foundation, floor, and ceiling tops. Place a floor, ceiling, or roof across wall heads at the same height to join each wall it spans.</p>
           <p>Select a part and drag its arrows to snap its bearings, wall head, or roof peak to the grid. On a focused resize arrow, use the arrow keys to move to the next grid line.</p>
           <p>Windows and doors overlay the wall face and leave the framing intact. Upright walls connect to other parts. Select an object to move or delete it. Use the arrow keys to move it by one grid step, R to rotate a wall, or Escape to cancel placement.</p>
@@ -89,7 +91,7 @@
           <button id="figure-tool" type="button" aria-pressed="false">Place figure</button>
         </div>
         <div class="scene-frame">
-          <canvas id="site-canvas" role="img" tabindex="0" aria-describedby="placement-help" aria-label="A construction grid meets level ground in a grassy field under a blue sky."></canvas>
+          <canvas id="site-canvas" role="img" tabindex="0" aria-describedby="placement-help" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Delete R Escape" aria-label="A construction grid meets level ground in a grassy field under a blue sky."></canvas>
           <div id="resize-handles" class="resize-handles" role="group" aria-label="Resize selected part" hidden>
             <button class="resize-handle" data-edge="left" type="button" hidden></button>
             <button class="resize-handle" data-edge="right" type="button" hidden></button>
@@ -112,7 +114,7 @@
       <section id="run-panel" class="run-panel card" aria-labelledby="run-title" hidden>
         <h2 id="run-title" tabindex="-1"></h2>
         <p id="house-result" class="result-outcome" aria-live="polite" hidden></p>
-        <p id="run-summary"></p>
+        <p id="run-summary" role="status" aria-live="polite"></p>
         <div id="result-confetti" class="result-confetti" aria-hidden="true" hidden></div>
         <button id="edit-house" class="primary-button" type="button" hidden>Edit House</button>
         <button id="test-again" class="secondary-button" type="button" hidden>Test Again</button>

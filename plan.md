@@ -241,6 +241,10 @@ Build a house using the on-screen instructions without developer assistance. Use
 
 **Complete when:** the normal game loop is understandable, controls remain usable, and both visual feedback and text communicate the outcome.
 
+### Implementation status
+
+Stage G is implemented. The editor includes keyboard guidance and shortcuts, focus styling, a text object list, resilient narrow-window layouts, a skip link to the workspace, an immediate overlap guard for test runs, and reduced-motion handling that suppresses pass confetti while preserving the result and final structure.
+
 ## Stage H: Run the full validation set and prepare handoff
 
 ### What will be done

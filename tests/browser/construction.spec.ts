@@ -242,6 +242,25 @@ test('pauses fixed-step earthquake time while the page is hidden', async ({ page
   await expect(page.getByRole('heading', { name: 'Earthquake test complete' })).toBeVisible();
 });
 
+test('keeps keyboard guidance usable and respects reduced motion at a narrow width', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Skip to the construction workspace' })).toBeAttached();
+  await page.getByText('Construction help').click();
+  await expect(page.getByText('Keyboard:', { exact: false })).toBeVisible();
+  await page.getByLabel('Reference house').selectOption('stable-anchored');
+  await page.getByRole('button', { name: 'Load', exact: true }).click();
+  await page.getByLabel('Earthquake difficulty (magnitude)').selectOption('4');
+  await page.clock.install();
+  await page.getByRole('button', { name: 'Start Test' }).click();
+  await page.clock.runFor(18_000);
+  await expect(page.getByRole('heading', { name: 'Earthquake test complete' })).toBeVisible();
+  await expect(page.locator('#house-result')).toHaveText('House passed.');
+  await expect(page.locator('#result-confetti')).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test('shows broken weak connections after the magnitude 9 run', async ({ page }) => {
   await page.goto('/');
   await page.getByText('Construction help').click();

@@ -4,7 +4,7 @@ import { categories, connectionPreset, costLabel, isMemberPart, materialName, pa
 import type { Category, PartId } from './catalog';
 import { drawHouse, drawSimulation } from './editor-drawing';
 import type { Ghost } from './editor-drawing';
-import { changeMemberMaterial, containsPoint, emptyHouse, FIGURE_ID, finishIssue, finishOutline, gridIn, houseCost,
+import { bearingFace, changeMemberMaterial, containsPoint, emptyHouse, FIGURE_ID, finishIssue, finishOutline, gridIn, houseCost,
   incompatibleContact, jointPoint, localToWorld, memberGeometry, memberIssue, outline, putMember, removeObject,
   reshapeMember, validateHouse, worldToLocal } from './house';
 import type { House, Issue, Member, Point, Rotation } from './house';
@@ -75,6 +75,7 @@ let nextNumber = 1;
 let simulationHouse: House | undefined;
 let activePhysics: ReturnType<typeof createHousePhysics> | undefined;
 let groundOffsetIn = 0;
+let testRunInProgress = false;
 let resizeDrag: { id: string; edge: ResizeEdge; pointerId: number; start: Point; member: Member;
   draft: Member; result?: ReturnType<typeof reshapeMember> } | undefined;
 
@@ -102,8 +103,9 @@ function showHouseEvaluation(evaluation: ReturnType<typeof evaluateHouseOutcome>
   houseResult.hidden = false;
   houseResult.dataset.outcome = evaluation.passed ? 'pass' : 'fail';
   houseResult.textContent = evaluation.passed ? 'House passed.' : 'House failed.';
-  resultConfetti.hidden = !evaluation.passed;
-  if (evaluation.passed) {
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  resultConfetti.hidden = !evaluation.passed || reduceMotion;
+  if (evaluation.passed && !reduceMotion) {
     const colors = ['#e7b647', '#dc5d4b', '#41845a', '#5785bc', '#b96ca2'];
     resultConfetti.replaceChildren(...Array.from({ length: 32 }, (_, index) => {
       const piece = document.createElement('span');
@@ -555,6 +557,30 @@ workspace.addEventListener('keydown', (event) => {
     event.preventDefault();
     deleteSelection();
   } else if (event.key in nudge && selection) {
+    const member = selectedMember();
+    if (member && selection) {
+      const [dx, dy] = nudge[event.key];
+      let target: Point = [member.originIn[0] + dx, member.originIn[1] + dy];
+      if (parts[member.part].category === 'wall' && dy === 0) {
+        let nearestY: number | undefined;
+        let nearestGap = Infinity;
+        for (const existing of Object.values(house.members)) {
+          const surface = bearingFace(existing, 'top');
+          if (!surface || target[0] < surface.left - gridIn / 2 || target[0] > surface.right + gridIn / 2) continue;
+          const gap = Math.abs(target[1] - surface.y);
+          if (gap < nearestGap) {
+            nearestGap = gap;
+            nearestY = surface.y;
+          }
+        }
+        if (nearestY !== undefined) target = [target[0], nearestY];
+      }
+      const next = putMember(house, selection, { ...member, originIn: target });
+      event.preventDefault();
+      tool = 'select';
+      updateHouse(next);
+      return;
+    }
     const handle = selectionHandle();
     if (!handle) return;
     event.preventDefault();
@@ -603,6 +629,7 @@ document.getElementById('ground-elevation')!.textContent = `${groundFt} ft`;
 
 function showPhase(next: Phase) {
   phase = next;
+  if (next === 'editing' || next === 'results') testRunInProgress = false;
   if (phase === 'preparing') runTitle.textContent = 'Preparing gravity test';
   if (phase === 'simulating') runTitle.textContent = 'Settling under gravity';
   const editing = phase === 'editing';
@@ -614,14 +641,20 @@ function showPhase(next: Phase) {
   editHouse.hidden = next !== 'results';
   testAgain.hidden = next !== 'results';
   houseResult.hidden = next !== 'results' || !houseResult.textContent;
-  resultConfetti.hidden = next !== 'results' || houseResult.dataset.outcome !== 'pass';
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  resultConfetti.hidden = next !== 'results' || houseResult.dataset.outcome !== 'pass' || reduceMotion;
   stressLegend.hidden = editing;
   pointer = undefined;
   if (editing) {
+    startTest.disabled = !!issue;
+    testAgain.disabled = true;
     resetResultPanel();
     editorTitle.focus();
   }
-  else runTitle.focus();
+  else {
+    testAgain.disabled = next !== 'results';
+    runTitle.focus();
+  }
   refreshPreview();
 }
 
@@ -686,6 +719,7 @@ function animateEarthquake(simulation: EarthquakeSimulation) {
 }
 
 function startHouseTest(retry = false) {
+  if (testRunInProgress) return;
   if (!retry) {
     issue = validateHouse(house);
     if (issue) {
@@ -693,6 +727,9 @@ function startHouseTest(retry = false) {
       return;
     }
   }
+  testRunInProgress = true;
+  startTest.disabled = true;
+  testAgain.disabled = true;
   const design = structuredClone(house);
   const selectedMagnitude = Number(magnitude.value);
   simulationHouse = design;

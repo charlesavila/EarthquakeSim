@@ -13203,6 +13203,7 @@
 	var simulationHouse;
 	var activePhysics;
 	var groundOffsetIn = 0;
+	var testRunInProgress = false;
 	var resizeDrag;
 	function currentPart() {
 		return material.value;
@@ -13224,8 +13225,9 @@
 		houseResult.hidden = false;
 		houseResult.dataset.outcome = evaluation.passed ? "pass" : "fail";
 		houseResult.textContent = evaluation.passed ? "House passed." : "House failed.";
-		resultConfetti.hidden = !evaluation.passed;
-		if (evaluation.passed) {
+		const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		resultConfetti.hidden = !evaluation.passed || reduceMotion;
+		if (evaluation.passed && !reduceMotion) {
 			const colors = [
 				"#e7b647",
 				"#dc5d4b",
@@ -13687,6 +13689,33 @@
 			event.preventDefault();
 			deleteSelection();
 		} else if (event.key in nudge && selection) {
+			const member = selectedMember();
+			if (member && selection) {
+				const [dx, dy] = nudge[event.key];
+				let target = [member.originIn[0] + dx, member.originIn[1] + dy];
+				if (parts[member.part].category === "wall" && dy === 0) {
+					let nearestY;
+					let nearestGap = 1e400;
+					for (const existing of Object.values(house.members)) {
+						const surface = bearingFace(existing, "top");
+						if (!surface || target[0] < surface.left - gridIn / 2 || target[0] > surface.right + gridIn / 2) continue;
+						const gap = Math.abs(target[1] - surface.y);
+						if (gap < nearestGap) {
+							nearestGap = gap;
+							nearestY = surface.y;
+						}
+					}
+					if (nearestY !== void 0) target = [target[0], nearestY];
+				}
+				const next = putMember(house, selection, {
+					...member,
+					originIn: target
+				});
+				event.preventDefault();
+				tool = "select";
+				updateHouse(next);
+				return;
+			}
 			const handle = selectionHandle();
 			if (!handle) return;
 			event.preventDefault();
@@ -13732,6 +13761,7 @@
 	document.getElementById("ground-elevation").textContent = `${groundFt} ft`;
 	function showPhase(next) {
 		phase = next;
+		if (next === "editing" || next === "results") testRunInProgress = false;
 		if (phase === "preparing") runTitle.textContent = "Preparing gravity test";
 		if (phase === "simulating") runTitle.textContent = "Settling under gravity";
 		const editing = phase === "editing";
@@ -13743,13 +13773,19 @@
 		editHouse.hidden = next !== "results";
 		testAgain.hidden = next !== "results";
 		houseResult.hidden = next !== "results" || !houseResult.textContent;
-		resultConfetti.hidden = next !== "results" || houseResult.dataset.outcome !== "pass";
+		const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		resultConfetti.hidden = next !== "results" || houseResult.dataset.outcome !== "pass" || reduceMotion;
 		stressLegend.hidden = editing;
 		pointer = void 0;
 		if (editing) {
+			startTest.disabled = !!issue;
+			testAgain.disabled = true;
 			resetResultPanel();
 			editorTitle.focus();
-		} else runTitle.focus();
+		} else {
+			testAgain.disabled = next !== "results";
+			runTitle.focus();
+		}
 		refreshPreview();
 	}
 	var runFlow = createRunFlow(showPhase);
@@ -13810,6 +13846,7 @@
 		});
 	}
 	function startHouseTest(retry = false) {
+		if (testRunInProgress) return;
 		if (!retry) {
 			issue = validateHouse(house);
 			if (issue) {
@@ -13817,6 +13854,9 @@
 				return;
 			}
 		}
+		testRunInProgress = true;
+		startTest.disabled = true;
+		testAgain.disabled = true;
 		const design = structuredClone(house);
 		const selectedMagnitude = Number(magnitude.value);
 		simulationHouse = design;
