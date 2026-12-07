@@ -297,5 +297,5 @@ Numerical tests compare against hand-derived loads and explicit game rules, not 
 - Implement the stage in reviewable increments and preserve unrelated user work.
 - Run applicable checks and rerun all executable validation cases in `material_library.md` after each change. Explain pending cases and numerical failures explicitly.
 - Provide a local walkthrough using the stage's test instructions, including what we expect to observe and how to tell whether it passed.
-- Add the required `prompts.md` entry using the name from `git config user.name`, including the request, changes, validation, and outcome.
+- Add the prompt-history entry to the contributor's file (`Prompts-CA.md`, `Prompts-LS.md`, or `Prompts-DB.md`) using the name from `git config user.name`, including the request, changes, validation, and outcome.
 - Commit and push each change that passes validation. Report the current stage, passed checks, and any unresolved issues before starting dependent work.

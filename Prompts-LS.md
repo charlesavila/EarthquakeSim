@@ -29,3 +29,10 @@
 - Asked: Create a separate `Prompts-LS.md` containing prompts submitted today and rename the existing `prompts.md` to `Prompts-CA.md`.
 - Changed: Create this prompt file and rename the existing prompt history.
 - Worked: The Stage A validation passed and the prompt files are ready to commit.
+
+### Request: Route dalb-ai prompts separately
+
+- Entered by: Ebbenezer (from git config user.name).
+- Asked: Move prompts not written by the current user out of `Prompts-CA.md`, and record all prompts from `dalb-ai` in `Prompts-DB.md`.
+- Changed: Moved the existing Ebbenezer entries to this log and the dalb-ai entries to `Prompts-DB.md`; updated repository instructions for future prompt routing.
+- Worked: Stage A validation passed and the contributor-specific histories are ready to commit.
