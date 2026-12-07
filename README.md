@@ -11,7 +11,9 @@ The game is for students, teachers, and curious builders who want a hands-on int
 1. Start in the editor and choose a part category, such as **Foundation**, **Wall**, **Floor**, or **Roof**.
 2. Choose a material and click in the scene to place the part. Parts snap to the construction grid. Connect members through compatible bearing points and build a supported, anchored structure.
 3. Add finishes such as windows and doors to supported walls. These are cosmetic scoring objects; their openings do not remove structural material.
+![alt text](image-1.png)
 4. Select the figure tool and click inside a room to place the stick figure on a supported floor. A scored test requires an anchored house and a properly sheltered figure.
+![alt text](image.png)
 5. Choose an earthquake magnitude from 4 to 9 (dimensionless), then select **Start Test**.
 6. Watch the house shake and inspect the stress colors and connection utilization. At the end, review the house result, figure survival, intact member count, construction cost (USD), and score (points).
 7. Choose **Test Again** to test the original design again, or **Edit House** to return to the editor.
@@ -51,3 +53,7 @@ npm run test:browser
 ```
 
 The browser suite uses Playwright with Chromium. `npm run test:browser` performs the typecheck and production build before browser tests.
+
+Github link
+
+https://github.com/charlesavila/EarthquakeSim
