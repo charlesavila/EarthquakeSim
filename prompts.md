@@ -132,3 +132,10 @@
 - Asked: Build Stage H quickly.
 - Changed: Added a README with local setup, controls, model/scoring assumptions, validation commands, and explicit validation/performance limitations. Updated the Stage H status in the plan.
 - Worked: `python3 scripts/validate_stage_a.py` passed. Unit tests, production/browser tests, cross-browser checks, and performance profiling could not run because Node.js/npm and desktop browsers were unavailable. The required `git pull` also could not update `.git/FETCH_HEAD` in the sandbox.
+
+## Request to add more wall types
+
+- Entered by: Ebbenezer (from git config user.name).
+- Asked: Add more wall types to the editor quickly.
+- Changed: Added Brick masonry and Structural steel wall choices to the catalog and wall-material selector, with modeled weights, USD prices, colors, and foundation/floor/ceiling connection presets. Updated the material-library table and the wall browser assertion.
+- Worked: `python scripts/validate_stage_a.py` passed for all Stage A catalog, reference, and score cases. Node.js/npm were not available on `PATH`, so unit tests, the production build, and standalone bundle regeneration could not be run.

@@ -19,6 +19,8 @@ Show units on every displayed quantity. Use ft or in for length, ft² for area, 
 | Floor | Reinforced concrete | 156 in wide × 6 in high × 96 in deep | 7,800.00 | 760 |
 | Wall | Dimensioned lumber | 3.5 in thick × 96 in high × 96 in deep | 89.64 | 280 |
 | Wall | Reinforced concrete | 6 in thick × 96 in high × 96 in deep | 4,800.00 | 580 |
+| Wall | Brick masonry | 8 in thick × 96 in high × 96 in deep | 5,120.00 | 640 |
+| Wall | Structural steel | 4 in thick × 96 in high × 96 in deep | 10,453.33 | 920 |
 | Ceiling | Dimensioned lumber | 156 in wide × 5.5 in high × 96 in deep | 182.47 | 315 |
 | Gable roof | Dimensioned lumber | 144 in between eaves × 48 in rise × 96 in deep | 370.87 | 640 |
 | Window | Glass | 36 in wide × 36 in high | 45.00 | 130 |

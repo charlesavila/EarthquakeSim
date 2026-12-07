@@ -29,6 +29,12 @@ test('the production editor exposes the catalog and labeled controls', async ({ 
   await page.getByLabel('Material', { exact: true }).selectOption({ label: 'Reinforced concrete' });
   await expect(selected).toContainText('Reinforced concrete wall');
   await expect(selected).toContainText('580 USD per placement');
+  await page.getByLabel('Material', { exact: true }).selectOption({ label: 'Brick masonry' });
+  await expect(selected).toContainText('Brick masonry wall');
+  await expect(selected).toContainText('640 USD per placement');
+  await page.getByLabel('Material', { exact: true }).selectOption({ label: 'Structural steel' });
+  await expect(selected).toContainText('Structural steel wall');
+  await expect(selected).toContainText('920 USD per placement');
 
   const magnitude = page.getByLabel('Earthquake difficulty (magnitude)');
   await expect(magnitude.locator(':checked')).toHaveText('Magnitude 4 (dimensionless)');
