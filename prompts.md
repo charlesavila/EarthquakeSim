@@ -140,6 +140,13 @@
 - Changed: Added a high-strength reinforced-concrete floor option with an 8 in slab, 10,400 lbf modeled weight, 980 USD placement price, and dedicated bearing preset with 50% higher axial, shear, and moment capacities than the existing concrete bearing. Added the catalog display name and material-library row and expanded Stage A catalog validation.
 - Worked: Stage A validation passed for all 13 part/material combinations, reference houses, and scoring examples. `npm test` could not start because npm is unavailable in this environment.
 
+## Request to write an app README
+
+- Entered by: dalb-ai (from git config user.name).
+- Asked: Write a README explaining what the app does, who it is for, and how to use it.
+- Changed: Rewrote `README.md` with a concise app overview, intended audience and educational limits, step-by-step editor and simulation instructions, local setup, model/scoring summary, and validation commands.
+- Worked: Pending required Stage A validation.
+
 ## Request to add more wall types
 
 - Entered by: Ebbenezer (from git config user.name).
