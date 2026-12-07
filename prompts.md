@@ -146,3 +146,10 @@
 - Asked: Add more wall types to the editor quickly.
 - Changed: Added Brick masonry and Structural steel wall choices to the catalog and wall-material selector, with modeled weights, USD prices, colors, and foundation/floor/ceiling connection presets. Updated the material-library table and the wall browser assertion.
 - Worked: `python scripts/validate_stage_a.py` passed for all Stage A catalog, reference, and score cases. Node.js/npm were not available on `PATH`, so unit tests, the production build, and standalone bundle regeneration could not be run.
+
+## Request to add a stronger ceiling type
+
+- Entered by: Ebbenezer (from git config user.name).
+- Asked: Add a new ceiling type that is stronger.
+- Changed: Added a High-strength reinforced concrete ceiling with an 8 in slab, 10,400 lbf modeled weight, 980 USD placement price, and the existing high-strength bearing preset for stronger wall-to-ceiling connections. Updated the material-library table and browser catalog assertion.
+- Worked: `python scripts/validate_stage_a.py` passed for all Stage A catalog, reference, and score cases. Node.js/npm were not available on `PATH`, so unit tests, the production build, and standalone bundle regeneration could not be run.

@@ -129,6 +129,18 @@
       "supports": { "left-top": [0, 5.5], "right-top": [144, 5.5] },
       "loadAxis": "x"
     },
+    "high-strength-concrete-ceiling": {
+      "name": "High-strength reinforced concrete ceiling",
+      "category": "ceiling",
+      "material": "high-strength-concrete",
+      "color": "#7f9699",
+      "priceUsdPerPlacement": 980,
+      "geometry": { "shape": "rectangle", "xMinIn": -6, "widthIn": 156, "heightIn": 8, "depthIn": 96 },
+      "weight": { "solidMaterial": "high-strength-concrete" },
+      "seats": { "left-bottom": [0, 0], "right-bottom": [144, 0] },
+      "supports": { "left-top": [0, 8], "right-top": [144, 8] },
+      "loadAxis": "x"
+    },
     "lumber-gable-roof": {
       "name": "Dimensioned lumber gable roof",
       "category": "roof",
@@ -185,7 +197,7 @@
     { "from": "floor", "to": "wall", "presetForSeatedMaterial": { "lumber": "lumber-wall-base", "reinforced-concrete": "concrete-wall-base", "brick-masonry": "masonry-wall-base", "structural-steel": "steel-wall-base" }, "referenceOverride": "weak-wall-base" },
     { "from": "wall", "to": "floor", "presetForSeatedMaterial": { "lumber": "lumber-bearing", "reinforced-concrete": "concrete-bearing", "high-strength-concrete": "high-strength-bearing" } },
     { "from": "ceiling", "to": "wall", "presetForSeatedMaterial": { "lumber": "lumber-wall-base", "reinforced-concrete": "concrete-wall-base", "brick-masonry": "masonry-wall-base", "structural-steel": "steel-wall-base" } },
-    { "from": "wall", "to": "ceiling", "presetForSeatedMaterial": { "lumber": "lumber-bearing" } },
+    { "from": "wall", "to": "ceiling", "presetForSeatedMaterial": { "lumber": "lumber-bearing", "high-strength-concrete": "high-strength-bearing" } },
     { "from": "wall", "to": "roof", "presetForSeatedMaterial": { "lumber": "roof-tie" }, "referenceOverride": "weak-roof-tie" },
     { "from": "ceiling", "to": "roof", "presetForSeatedMaterial": { "lumber": "roof-tie" }, "referenceOverride": "weak-roof-tie" }
   ],

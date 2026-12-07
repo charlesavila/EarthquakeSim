@@ -53,6 +53,7 @@ def validate_catalog(catalog, rules):
         "brick-masonry-wall": (5120.00, 640),
         "structural-steel-wall": (10453.33, 920),
         "lumber-ceiling": (182.47, 315),
+        "high-strength-concrete-ceiling": (10400, 980),
         "lumber-gable-roof": (370.87, 640),
         "glass-window": (45, 130),
         "wood-door": (70, 190),
