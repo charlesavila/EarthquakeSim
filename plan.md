@@ -256,6 +256,10 @@ Stage G is implemented. The editor includes keyboard guidance and shortcuts, foc
 - Document setup, running locally, controls, material assumptions, scoring, validation commands, and the observed scene-size limits.
 - Prepare the static production build for review. Select a hosting destination only if deployment is requested later.
 
+### Implementation status
+
+Stage H handoff documentation is in `README.md`. The Stage A catalog, reference-design, and scoring validation passed on 2026-12-07. Full automated and browser validation, cross-browser smoke tests, and the documented performance measurement remain pending because Node.js/npm and desktop browsers were unavailable in the handoff environment. Stage H is not complete until those checks are run on the agreed test computer.
+
 ### How we will test it
 
 Use a clean checkout, install the locked dependencies, and follow the setup instructions. Run the automated checks and open the production preview. Complete a fresh build-test-results-edit cycle with both a passing and failing reference house.

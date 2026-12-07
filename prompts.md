@@ -125,3 +125,10 @@
 - Asked: Build Stage G from the project plan.
 - Changed: Added a skip link and keyboard shortcut guidance, run/status live regions, immediate Start Test/Test Again overlap guards, reduced-motion confetti handling, narrow-window and long-label layout refinements, and wall keyboard nudging that reconnects to foundation and floor bearing surfaces. Added a focused Stage G narrow/reduced-motion browser case and recorded the implementation status in plan.md.
 - Worked: The Stage A material-library validation passed, all 43 unit tests passed, typecheck and production/standalone builds passed, and the complete Playwright suite passed 14 of 14 browser tests.
+
+## Request to build Stage H
+
+- Entered by: Charles (from git config user.name).
+- Asked: Build Stage H quickly.
+- Changed: Added a README with local setup, controls, model/scoring assumptions, validation commands, and explicit validation/performance limitations. Updated the Stage H status in the plan.
+- Worked: `python3 scripts/validate_stage_a.py` passed. Unit tests, production/browser tests, cross-browser checks, and performance profiling could not run because Node.js/npm and desktop browsers were unavailable. The required `git pull` also could not update `.git/FETCH_HEAD` in the sandbox.
