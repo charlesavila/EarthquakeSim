@@ -23,6 +23,7 @@ export function connectionPreset(from: string, seated: MemberPartId, override?: 
 
 const materialNames: Record<string, string> = {
   'reinforced-concrete': 'Reinforced concrete',
+  'high-strength-concrete': 'High-strength reinforced concrete',
   'brick-masonry': 'Brick masonry',
   'structural-steel': 'Structural steel',
   lumber: 'Dimensioned lumber',

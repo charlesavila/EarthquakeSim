@@ -3,6 +3,7 @@
     "softwood": 35,
     "plywood": 36,
     "reinforced-concrete": 150,
+    "high-strength-concrete": 150,
     "brick-masonry": 120,
     "structural-steel": 490
   },
@@ -49,6 +50,18 @@
       "weight": { "solidMaterial": "reinforced-concrete" },
       "seats": { "left-bottom": [0, 0], "right-bottom": [144, 0] },
       "supports": { "left-top": [0, 6], "right-top": [144, 6] },
+      "loadAxis": "x"
+    },
+    "high-strength-floor": {
+      "name": "High-strength reinforced concrete floor",
+      "category": "floor",
+      "material": "high-strength-concrete",
+      "color": "#89999d",
+      "priceUsdPerPlacement": 980,
+      "geometry": { "shape": "rectangle", "xMinIn": -6, "widthIn": 156, "heightIn": 8, "depthIn": 96 },
+      "weight": { "solidMaterial": "high-strength-concrete" },
+      "seats": { "left-bottom": [0, 0], "right-bottom": [144, 0] },
+      "supports": { "left-top": [0, 8], "right-top": [144, 8] },
       "loadAxis": "x"
     },
     "lumber-wall": {
@@ -166,11 +179,11 @@
   },
   "connectionInterfaces": [
     { "from": "ground", "to": "foundation", "presetForSeatedMaterial": { "reinforced-concrete": "ground-anchor" } },
-    { "from": "foundation", "to": "floor", "presetForSeatedMaterial": { "lumber": "lumber-bearing", "reinforced-concrete": "concrete-bearing" } },
+    { "from": "foundation", "to": "floor", "presetForSeatedMaterial": { "lumber": "lumber-bearing", "reinforced-concrete": "concrete-bearing", "high-strength-concrete": "high-strength-bearing" } },
     { "from": "foundation", "to": "wall", "presetForSeatedMaterial": { "lumber": "lumber-wall-base", "reinforced-concrete": "concrete-wall-base", "brick-masonry": "masonry-wall-base", "structural-steel": "steel-wall-base" } },
     { "from": "ground", "to": "wall", "presetForSeatedMaterial": { "lumber": "lumber-wall-base", "reinforced-concrete": "concrete-wall-base", "brick-masonry": "masonry-wall-base", "structural-steel": "steel-wall-base" } },
     { "from": "floor", "to": "wall", "presetForSeatedMaterial": { "lumber": "lumber-wall-base", "reinforced-concrete": "concrete-wall-base", "brick-masonry": "masonry-wall-base", "structural-steel": "steel-wall-base" }, "referenceOverride": "weak-wall-base" },
-    { "from": "wall", "to": "floor", "presetForSeatedMaterial": { "lumber": "lumber-bearing", "reinforced-concrete": "concrete-bearing" } },
+    { "from": "wall", "to": "floor", "presetForSeatedMaterial": { "lumber": "lumber-bearing", "reinforced-concrete": "concrete-bearing", "high-strength-concrete": "high-strength-bearing" } },
     { "from": "ceiling", "to": "wall", "presetForSeatedMaterial": { "lumber": "lumber-wall-base", "reinforced-concrete": "concrete-wall-base", "brick-masonry": "masonry-wall-base", "structural-steel": "steel-wall-base" } },
     { "from": "wall", "to": "ceiling", "presetForSeatedMaterial": { "lumber": "lumber-bearing" } },
     { "from": "wall", "to": "roof", "presetForSeatedMaterial": { "lumber": "roof-tie" }, "referenceOverride": "weak-roof-tie" },
@@ -180,6 +193,7 @@
     "ground-anchor": { "axialLbf": 35000, "shearLbf": 45000, "momentLbfFt": 250000, "frequencyHz": 0, "dampingRatio": 0 },
     "lumber-bearing": { "axialLbf": 14000, "shearLbf": 11000, "momentLbfFt": 20000, "frequencyHz": 8, "dampingRatio": 0.7 },
     "concrete-bearing": { "axialLbf": 26000, "shearLbf": 22000, "momentLbfFt": 36000, "frequencyHz": 10, "dampingRatio": 0.7 },
+    "high-strength-bearing": { "axialLbf": 39000, "shearLbf": 33000, "momentLbfFt": 54000, "frequencyHz": 10, "dampingRatio": 0.7 },
     "lumber-wall-base": { "axialLbf": 12000, "shearLbf": 10000, "momentLbfFt": 18000, "frequencyHz": 8, "dampingRatio": 0.7 },
     "concrete-wall-base": { "axialLbf": 24000, "shearLbf": 18000, "momentLbfFt": 30000, "frequencyHz": 10, "dampingRatio": 0.7 },
     "masonry-wall-base": { "axialLbf": 20000, "shearLbf": 14000, "momentLbfFt": 22000, "frequencyHz": 6, "dampingRatio": 0.65 },
